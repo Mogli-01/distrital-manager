@@ -1,8 +1,8 @@
 // Carrega a liga, valida com Zod e monta os plantéis:
 // usa src/data/squads/<clubId>.json quando existe; senão gera o plantel.
+// Sem dependências do Vite: corre no browser, no Vitest e em scripts Node.
 
 import { buildRealSquad, generateSquad, type ClubContext } from '../engine/playerGenerator';
-import leagueJson from './leagues/af-setubal-1div-2026-27.json';
 import {
   LeagueFileSchema,
   SquadFileSchema,
@@ -20,26 +20,12 @@ export interface World {
   warnings: string[];
 }
 
-const squadModules = import.meta.glob<unknown>('./squads/*.json', { eager: true, import: 'default' });
-
-/** Ficheiros de plantel por clubId (ex.: "./squads/grandolense.json" → "grandolense"). */
-export function squadFilesById(): Record<string, unknown> {
-  const byId: Record<string, unknown> = {};
-  for (const [path, content] of Object.entries(squadModules)) {
-    const clubId = path.replace(/^.*\//, '').replace(/\.json$/, '');
-    byId[clubId] = content;
-  }
-  return byId;
-}
-
 function formatIssues(error: { issues: readonly { path: readonly PropertyKey[]; message: string }[] }): string {
   return error.issues.map((i) => `${i.path.map(String).join('.') || '(raiz)'}: ${i.message}`).join('; ');
 }
 
-export function loadWorld(
-  rawLeague: unknown = leagueJson,
-  squadFiles: Record<string, unknown> = squadFilesById(),
-): World {
+/** Monta o mundo a partir do ficheiro da liga e dos ficheiros de plantel (por clubId). */
+export function loadWorld(rawLeague: unknown, squadFiles: Record<string, unknown>): World {
   const parsed = LeagueFileSchema.safeParse(rawLeague);
   if (!parsed.success) {
     throw new Error(`Ficheiro de liga inválido: ${formatIssues(parsed.error)}`);
