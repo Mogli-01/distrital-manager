@@ -9,5 +9,7 @@ export default defineConfig({
   test: {
     environment: 'node',
     include: ['src/**/*.test.ts'],
+    // Os testes de épocas inteiras simulam centenas de jogos.
+    testTimeout: 30_000,
   },
 });

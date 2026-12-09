@@ -4,8 +4,8 @@ import type { Rng } from '../rng';
 
 export type CommentaryKey =
   | 'kickoff' | 'halftime' | 'fulltime'
-  | 'goal' | 'goalAssisted' | 'goalHeader' | 'goalPenalty'
-  | 'miss' | 'missHeader' | 'save' | 'saveHeader'
+  | 'goal' | 'goalAssisted' | 'goalHeader' | 'goalPenalty' | 'goalFreeKick'
+  | 'miss' | 'missHeader' | 'missFreeKick' | 'save' | 'saveHeader' | 'saveFreeKick'
   | 'corner' | 'foul' | 'yellow' | 'secondYellow' | 'red'
   | 'injury' | 'penalty' | 'penaltyMiss' | 'penaltySaved'
   | 'substitution' | 'tactic';
@@ -57,6 +57,18 @@ const LINES: Record<CommentaryKey, readonly string[]> = {
     'Remate de {p}, grande defesa de {a}!',
     '{a} voa e evita o golo a {p}!',
     '{p} remata forte, {a} segura sem problemas.',
+  ],
+  goalFreeKick: [
+    'GOLO! Livre direto de {p}, a bola contorna a barreira e entra!',
+    'GOLO de livre! {p} coloca a bola no ângulo!',
+  ],
+  missFreeKick: [
+    'Livre direto de {p}, a bola passa por cima da barra.',
+    '{p} bate o livre contra a barreira.',
+  ],
+  saveFreeKick: [
+    'Livre de {p}, {a} voa e defende!',
+    '{p} tenta o livre direto, mas {a} encaixa.',
   ],
   saveHeader: [
     'Cabeceamento de {p}, {a} defende com segurança.',

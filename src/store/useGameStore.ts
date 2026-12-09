@@ -2,8 +2,17 @@
 
 import { create } from 'zustand';
 import {
+  answerTalk,
+  assistantLineup,
+  cleanSetPieces,
   lineupForFormation,
+  markAllRead,
+  markRead,
   newGame,
+  promoteJunior,
+  releaseJunior,
+  saveTacticSlot,
+  setSlotRole,
   playRound,
   startNextSeason,
   userFixture,
@@ -11,9 +20,11 @@ import {
   type GameState,
   type PlayedMatch,
   type SeasonSummary,
+  type Training,
   type UserLineup,
 } from '../engine/season';
-import type { MatchOutput, Tactic } from '../engine/match/types';
+import type { RoleId } from '../engine/match/roles';
+import type { MatchOutput, SetPieces, Tactic } from '../engine/match/types';
 import { useWorldStore } from './useWorldStore';
 import {
   deleteSlot,
@@ -43,6 +54,18 @@ interface GameStore {
   finishLive: (output: MatchOutput) => Promise<void>;
   setUserLineup: (lineup: UserLineup | null) => Promise<void>;
   setUserTactic: (tactic: Tactic) => Promise<void>;
+  setRole: (slotIndex: number, role: RoleId) => Promise<void>;
+  setSetPieces: (setPieces: SetPieces) => Promise<void>;
+  saveTactic: (index: number, name: string) => Promise<void>;
+  applySavedTactic: (index: number) => Promise<void>;
+  deleteSavedTactic: (index: number) => Promise<void>;
+  applyAssistantLineup: () => Promise<void>;
+  setTraining: (training: Training) => Promise<void>;
+  promote: (juniorId: string) => Promise<void>;
+  release: (juniorId: string) => Promise<void>;
+  answer: (messageId: number, option: number) => Promise<void>;
+  readMessage: (messageId: number) => Promise<void>;
+  readAll: () => Promise<void>;
   /** Continua a gravação mais recente. */
   continueLatest: () => Promise<void>;
   /** Nome do treinador escrito no ecrã inicial, para o próximo jogo novo. */
@@ -164,6 +187,71 @@ export const useGameStore = create<GameStore>((set, get) => {
           g.userLineup = lineupForFormation(g, tactic.formation);
         }
         g.tactics[g.userClubId] = { ...tactic };
+      }),
+
+    setRole: (slotIndex, role) =>
+      update((g) => {
+        g.userLineup = setSlotRole(g, slotIndex, role);
+      }),
+
+    setSetPieces: (setPieces) =>
+      update((g) => {
+        g.setPieces = cleanSetPieces(g, setPieces);
+      }),
+
+    saveTactic: (index, name) =>
+      update((g) => {
+        g.savedTactics = saveTacticSlot(g, index, name);
+      }),
+
+    applySavedTactic: (index) =>
+      update((g) => {
+        const saved = g.savedTactics[index];
+        if (!saved) throw new Error('Essa tática não existe');
+        const current = g.tactics[g.userClubId];
+        if (current?.formation !== saved.tactic.formation) g.userLineup = lineupForFormation(g, saved.tactic.formation);
+        g.tactics[g.userClubId] = { ...saved.tactic };
+        g.userLineup = { ...(g.userLineup ?? assistantLineup(g)), roles: [...saved.roles] };
+      }),
+
+    deleteSavedTactic: (index) =>
+      update((g) => {
+        g.savedTactics = g.savedTactics.filter((_, i) => i !== index);
+      }),
+
+    applyAssistantLineup: () =>
+      update((g) => {
+        g.userLineup = assistantLineup(g);
+      }),
+
+    setTraining: (training) =>
+      update((g) => {
+        g.training = { ...training };
+      }),
+
+    promote: (juniorId) =>
+      update((g) => {
+        promoteJunior(g, juniorId);
+      }),
+
+    release: (juniorId) =>
+      update((g) => {
+        releaseJunior(g, juniorId);
+      }),
+
+    answer: (messageId, option) =>
+      update((g) => {
+        answerTalk(g, messageId, option);
+      }),
+
+    readMessage: (messageId) =>
+      update((g) => {
+        markRead(g, messageId);
+      }),
+
+    readAll: () =>
+      update((g) => {
+        markAllRead(g);
       }),
 
     continueLatest: async () => {

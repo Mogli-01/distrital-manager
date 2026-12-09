@@ -7,6 +7,7 @@ import { Emblem } from '../components/Emblem';
 import { ClubTab } from '../tabs/ClubTab';
 import { CompetitionTab } from '../tabs/CompetitionTab';
 import { HomeTab } from '../tabs/HomeTab';
+import { Inbox } from '../tabs/Inbox';
 import { PlayerSheet } from '../tabs/PlayerSheet';
 import { SquadTab } from '../tabs/SquadTab';
 import { TacticsTab } from '../tabs/TacticsTab';
@@ -27,10 +28,12 @@ export function GameScreen() {
   const setTab = useNavStore((s) => s.setTab);
   const playerId = useNavStore((s) => s.playerId);
   const go = useNavStore((s) => s.go);
+  const inbox = useNavStore((s) => s.inbox);
+  const openInbox = useNavStore((s) => s.openInbox);
 
   useEffect(() => {
     window.scrollTo(0, 0);
-  }, [tab, playerId, live]);
+  }, [tab, playerId, live, inbox]);
 
   useEffect(() => {
     if (!game) go('start');
@@ -42,6 +45,7 @@ export function GameScreen() {
   const club = game.clubs[game.userClubId]!;
   const division = game.divisions[club.divisionId]!;
   const played = Math.min(game.season.nextRound - 1, totalRounds(game));
+  const unread = game.inbox.filter((m) => !m.read).length;
 
   return (
     <div className="game">
@@ -54,11 +58,21 @@ export function GameScreen() {
               {division.name} · {seasonLabel(game.season.year)} · J{played}/{totalRounds(game)}
             </p>
           </div>
+          <button
+            className={inbox ? 'icon-btn active' : 'icon-btn'}
+            onClick={() => openInbox(!inbox)}
+            aria-label={unread > 0 ? `Mensagens, ${unread} por ler` : 'Mensagens'}
+          >
+            <span aria-hidden>✉</span>
+            {unread > 0 && <span className="unread-badge">{unread > 99 ? '99+' : unread}</span>}
+          </button>
         </header>
         <ErrorBanner />
 
         {playerId ? (
           <PlayerSheet playerId={playerId} />
+        ) : inbox ? (
+          <Inbox />
         ) : (
           <>
             {tab === 'home' && <HomeTab />}
@@ -74,7 +88,7 @@ export function GameScreen() {
         {TABS.map((t) => (
           <button
             key={t.id}
-            className={tab === t.id && !playerId ? 'bottom-tab active' : 'bottom-tab'}
+            className={tab === t.id && !playerId && !inbox ? 'bottom-tab active' : 'bottom-tab'}
             aria-current={tab === t.id ? 'page' : undefined}
             onClick={() => setTab(t.id)}
           >

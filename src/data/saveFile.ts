@@ -5,6 +5,7 @@ import { z } from 'zod';
 import { migrateSave, SaveError } from '../engine/season/save';
 import type { GameState } from '../engine/season/types';
 import { FORMATIONS } from '../engine/match/types';
+import { ROLE_IDS } from '../engine/match/roles';
 import { ClubSchema, DivisionSchema, FixtureSchema, PlayerSchema } from './schemas';
 
 const level3 = z.union([z.literal(-1), z.literal(0), z.literal(1)]);
@@ -17,6 +18,7 @@ const TacticSchema = z.object({
 });
 
 const int = z.number().int();
+const RoleSchema = z.enum(ROLE_IDS);
 const ObjectiveSchema = z.enum(['promotion', 'title', 'topHalf', 'survive']);
 const nonNeg = int.nonnegative();
 
@@ -36,7 +38,34 @@ export const GameStateSchema = z.object({
   players: z.record(z.string(), PlayerSchema),
   status: z.record(z.string(), z.object({ injury: nonNeg, suspension: nonNeg, yellows: nonNeg })),
   tactics: z.record(z.string(), TacticSchema),
-  userLineup: z.object({ slots: z.array(z.string().nullable()).length(11), bench: z.array(z.string()).max(7) }).nullable(),
+  userLineup: z
+    .object({
+      slots: z.array(z.string().nullable()).length(11),
+      bench: z.array(z.string()).max(7),
+      roles: z.array(RoleSchema.nullable()).length(11),
+    })
+    .nullable(),
+  setPieces: z.object({
+    captain: z.string().nullable().optional(),
+    penalties: z.string().nullable().optional(),
+    corners: z.string().nullable().optional(),
+    freeKicks: z.string().nullable().optional(),
+  }),
+  savedTactics: z
+    .array(z.object({ name: z.string(), tactic: TacticSchema, roles: z.array(RoleSchema.nullable()).length(11) }))
+    .max(3),
+  training: z.object({
+    focus: z.enum(['physical', 'technical', 'tactical', 'rest']),
+    intensity: z.enum(['low', 'normal', 'high']),
+  }),
+  trainingLog: z.object({ weeks: nonNeg, growth: z.number(), physical: nonNeg, technical: nonNeg, tactical: nonNeg }),
+  juniors: z.record(z.string(), PlayerSchema),
+  dressing: z.object({
+    benchStreak: z.record(z.string(), nonNeg),
+    lastTalk: z.record(z.string(), int),
+    promises: z.record(z.string(), int),
+  }),
+  progress: z.record(z.string(), int),
   season: z.object({
     year: int,
     seed: nonNeg,
@@ -76,7 +105,20 @@ export const GameStateSchema = z.object({
       }),
     }),
   ),
-  news: z.array(z.string()),
+  inbox: z.array(
+    z.object({
+      id: int,
+      date: z.string(),
+      from: z.enum(['board', 'player', 'assistant', 'league']),
+      title: z.string(),
+      body: z.string().optional(),
+      read: z.boolean(),
+      talk: z
+        .object({ playerId: z.string(), answer: z.number().int().min(0).max(2).nullable(), reply: z.string().optional() })
+        .optional(),
+    }),
+  ),
+  nextMessageId: int,
 });
 
 /** Converte texto JSON numa gravação válida e atual. Erros em PT-PT. */

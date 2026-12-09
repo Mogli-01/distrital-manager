@@ -457,3 +457,91 @@ button { touch-action: manipulation; }
 .ratings-col.mine li:first-child { color: var(--accent); }
 .r-good { color: var(--accent); }
 .r-bad { color: var(--bad); }
+
+/* ---------- Parte 5: mensagens, adjunto, táticas avançadas ---------- */
+.icon-btn {
+  position: relative;
+  min-width: 44px;
+  min-height: 44px;
+  border: 0;
+  border-radius: var(--radius);
+  background: var(--surface);
+  color: var(--text);
+  font-size: 1.25rem;
+  cursor: pointer;
+}
+.icon-btn.active { color: var(--accent); }
+.unread-badge {
+  position: absolute;
+  top: 2px;
+  right: 2px;
+  min-width: 18px;
+  height: 18px;
+  padding: 0 4px;
+  border-radius: 9px;
+  background: var(--bad);
+  color: #fff;
+  font-size: 0.7rem;
+  font-weight: 700;
+  line-height: 18px;
+}
+.inbox { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 6px; }
+.message { border-radius: var(--radius); background: var(--surface); }
+.message.unread .row-title { color: var(--text); }
+.message:not(.unread) .row-title { font-weight: 500; color: var(--muted); }
+.message.talk { outline: 2px solid var(--warn); outline-offset: -2px; }
+.message-head {
+  width: 100%;
+  min-height: 56px;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 8px 12px;
+  border: 0;
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+.message-head .row-title { white-space: normal; }
+.message-icon { font-size: 1.2rem; width: 28px; text-align: center; }
+.message-body { padding: 0 12px 12px 50px; font-size: 0.92rem; line-height: 1.4; }
+.message-body p { margin: 0 0 8px; }
+.unread-dot { width: 10px; height: 10px; border-radius: 50%; background: var(--accent); flex: none; }
+.talk-options { display: flex; flex-direction: column; gap: 6px; margin-top: 8px; }
+.talk-options .btn { text-align: left; justify-content: flex-start; white-space: normal; }
+.talk-done p { margin: 4px 0; }
+
+.scout-head { display: flex; align-items: center; gap: 10px; margin: 6px 0; }
+.scout-grid { display: grid; grid-template-columns: auto 1fr; gap: 6px 12px; margin: 8px 0; font-size: 0.9rem; }
+.scout-grid dt { color: var(--muted); }
+.scout-grid dd { margin: 0; display: flex; flex-wrap: wrap; align-items: center; gap: 4px; }
+.result-badge.mini { min-width: 22px; padding: 2px 4px; font-size: 0.72rem; }
+
+.role-picker { margin-bottom: 10px; }
+.role-options { display: flex; flex-direction: column; gap: 6px; margin-top: 6px; }
+.role-option {
+  min-height: 52px;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  padding: 8px 12px;
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+  background: var(--bg);
+  color: var(--text);
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+.role-option.active { border-color: var(--accent); }
+.role-option.active strong { color: var(--accent); }
+.role-dot { display: inline-block; width: 7px; height: 7px; margin-left: 3px; border-radius: 50%; background: var(--accent); vertical-align: middle; }
+.role-dot.inline { margin: 0 2px 0 0; }
+
+.form-grid { display: flex; flex-direction: column; gap: 4px; }
+.field-row { display: grid; grid-template-columns: 110px 1fr; align-items: center; gap: 8px; }
+.field-row .select { margin: 4px 0; min-height: 44px; }
+.saved-tactic { display: flex; align-items: center; gap: 4px; padding: 6px 6px 6px 12px; border-radius: var(--radius); background: var(--surface); min-height: 56px; }
+.with-action > .row { flex: 1; min-width: 0; }

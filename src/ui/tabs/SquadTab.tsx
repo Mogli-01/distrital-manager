@@ -1,16 +1,150 @@
-import { useMemo } from 'react';
+import { useMemo, useState } from 'react';
 import { calculateOverall, type Player } from '../../data/schemas';
 import { POSITIONS } from '../../engine/constants';
 import { displayName } from '../../engine/match/engine';
-import { clubPlayers, teamSheet, type GameState } from '../../engine/season';
+import {
+  clubPlayers,
+  describeTraining,
+  FOCUS_LABELS,
+  INTENSITY_LABELS,
+  JUNIOR_MAX_AGE,
+  MAX_SQUAD,
+  teamSheet,
+  type GameState,
+  type TrainingFocus,
+  type TrainingIntensity,
+} from '../../engine/season';
 import { useGameStore } from '../../store/useGameStore';
 import { useNavStore } from '../../store/useNavStore';
-import { Bar } from '../components/common';
+import { Bar, Segmented } from '../components/common';
 import { GROUP_NAMES, GROUP_OF, type PositionGroup } from '../labels';
 
 const GROUPS: PositionGroup[] = ['gk', 'def', 'mid', 'att'];
 
+type View = 'squad' | 'juniors' | 'training';
+
 export function SquadTab() {
+  const game = useGameStore((s) => s.game)!;
+  const [view, setView] = useState<View>('squad');
+  const juniors = Object.keys(game.juniors).length;
+  return (
+    <section>
+      <Segmented
+        value={view}
+        label="Vista do plantel"
+        onChange={setView}
+        options={[
+          { value: 'squad', label: 'Plantel' },
+          { value: 'juniors', label: `Juniores (${juniors})` },
+          { value: 'training', label: 'Treino' },
+        ]}
+      />
+      {view === 'squad' && <SquadList />}
+      {view === 'juniors' && <Juniors />}
+      {view === 'training' && <TrainingPanel />}
+    </section>
+  );
+}
+
+const FOCI: TrainingFocus[] = ['physical', 'technical', 'tactical', 'rest'];
+const INTENSITIES: TrainingIntensity[] = ['low', 'normal', 'high'];
+
+const FOCUS_HELP: Record<TrainingFocus, string> = {
+  physical: 'Velocidade, resistência e força. Atrasa a quebra física dos veteranos.',
+  technical: 'Passe, remate, drible, cabeceamento, desarme e cruzamento.',
+  tactical: 'Decisões, posicionamento, trabalho de equipa e compostura.',
+  rest: 'Treinos leves: o plantel recupera a condição física.',
+};
+
+function TrainingPanel() {
+  const game = useGameStore((s) => s.game)!;
+  const setTraining = useGameStore((s) => s.setTraining);
+  const t = game.training;
+  const squad = clubPlayers(game, game.userClubId);
+  const avgFitness = squad.length ? Math.round(squad.reduce((s, p) => s + p.fitness, 0) / squad.length) : 0;
+  return (
+    <div>
+      <h2>Foco da semana</h2>
+      <Segmented
+        value={t.focus}
+        label="Foco do treino"
+        onChange={(focus) => void setTraining({ ...t, focus })}
+        options={FOCI.map((f) => ({ value: f, label: FOCUS_LABELS[f] }))}
+      />
+      <p className="muted small">{FOCUS_HELP[t.focus]}</p>
+      {t.focus !== 'rest' && (
+        <>
+          <h2>Intensidade</h2>
+          <Segmented
+            value={t.intensity}
+            label="Intensidade do treino"
+            onChange={(intensity) => void setTraining({ ...t, intensity })}
+            options={INTENSITIES.map((i) => ({ value: i, label: INTENSITY_LABELS[i] }))}
+          />
+        </>
+      )}
+      <div className="card">
+        <p>{describeTraining(t)}</p>
+        <p className="muted small">
+          Condição média do plantel: {avgFitness}%. O treino conta para a evolução dos jovens (até 23 anos), que é
+          feita no fim da época.
+        </p>
+      </div>
+    </div>
+  );
+}
+
+function Juniors() {
+  const game = useGameStore((s) => s.game)!;
+  const openPlayer = useNavStore((s) => s.openPlayer);
+  const promote = useGameStore((s) => s.promote);
+  const juniors = Object.values(game.juniors).sort((a, b) => b.potential - a.potential || a.name.localeCompare(b.name, 'pt'));
+  const full = clubPlayers(game, game.userClubId).length >= MAX_SQUAD;
+  return (
+    <div>
+      <p className="muted small">
+        Todos os anos chegam 3 a 6 jovens da formação. Ficam nos juniores até aos {JUNIOR_MAX_AGE} anos; depois sobem
+        ao plantel (se houver lugar) ou saem. {full && `O plantel está cheio (${MAX_SQUAD}).`}
+      </p>
+      {juniors.length === 0 ? (
+        <p className="muted">Ainda não há juniores. Os primeiros chegam no fim da época.</p>
+      ) : (
+        <ul className="list">
+          {juniors.map((p) => (
+            <li key={p.id} className="with-action">
+              <button className="row player-row" onClick={() => openPlayer(p.id)}>
+                <span className="shirt">{p.number}</span>
+                <span className="row-main">
+                  <span className="row-title">{displayName(p)}</span>
+                  <span className="muted small meters">
+                    <span>{p.position}</span>
+                    <span>{p.age}a</span>
+                    <span>potencial {potentialLabel(p.potential - calculateOverall(p))}</span>
+                  </span>
+                </span>
+                <span className="badge" title="Geral (estimado)">
+                  {calculateOverall(p)}
+                </span>
+              </button>
+              <button className="btn secondary" disabled={full} onClick={() => void promote(p.id)}>
+                Subir
+              </button>
+            </li>
+          ))}
+        </ul>
+      )}
+    </div>
+  );
+}
+
+/** O potencial é uma estimativa do adjunto, não um número exato. */
+function potentialLabel(gap: number): string {
+  if (gap >= 15) return '★★★';
+  if (gap >= 8) return '★★';
+  return '★';
+}
+
+function SquadList() {
   const game = useGameStore((s) => s.game)!;
   const openPlayer = useNavStore((s) => s.openPlayer);
 
@@ -29,7 +163,7 @@ export function SquadTab() {
   const total = groups.reduce((s, g) => s + g.players.length, 0);
 
   return (
-    <section>
+    <div>
       <p className="muted small legend-line">
         {total} jogadores · <span className="role T">T</span> titular · <span className="role S">S</span> suplente ·
         geral estimado
@@ -48,7 +182,7 @@ export function SquadTab() {
           </ul>
         </div>
       ))}
-    </section>
+    </div>
   );
 }
 
@@ -85,7 +219,7 @@ function PlayerRow({ game, player, role, onClick }: { game: GameState; player: P
           <span className="meter" title={`Condição ${player.fitness}%`}>
             cond. <Bar value={player.fitness} max={100} tone="auto" />
           </span>
-          <span title="Moral">moral {player.morale}</span>
+          <span title="Moral">{moraleIcon(player.morale)} moral</span>
         </span>
       </span>
       <span className="badge" title="Geral (estimado)">
@@ -93,4 +227,11 @@ function PlayerRow({ game, player, role, onClick }: { game: GameState; player: P
       </span>
     </button>
   );
+}
+
+function moraleIcon(m: number): string {
+  if (m >= 75) return '😀';
+  if (m >= 55) return '🙂';
+  if (m >= 40) return '😐';
+  return '☹️';
 }

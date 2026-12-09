@@ -225,3 +225,34 @@ export function generateSquad(ctx: ClubContext): Player[] {
     );
   });
 }
+
+/**
+ * Jogadores livres (nomes gerados, 21-30 anos) para completar um plantel curto,
+ * por exemplo depois de várias reformas.
+ */
+export function generateFreeAgents(
+  ctx: ClubContext,
+  positions: readonly Position[],
+  takenNumbers: ReadonlySet<number>,
+  seed = 0,
+): Player[] {
+  const rng = createRng(hashString(`free:${seed}:${ctx.clubId}:${ctx.seasonEndYear}`));
+  const used = new Set(takenNumbers);
+  return positions.map((position, i) => {
+    let number = PREFERRED_NUMBERS[position].find((n) => !used.has(n)) ?? 23;
+    while (used.has(number) && number < 99) number++;
+    used.add(number);
+    return completePlayer(
+      {
+        id: `${ctx.clubId}-f${ctx.seasonEndYear}-${i + 1}`,
+        name: `${rng.pick(FIRST_NAMES)} ${rng.pick(LAST_NAMES)}`,
+        number,
+        age: rng.int(21, 30),
+        nationality: rng.weighted(NATIONALITIES),
+        position,
+        origin: 'generated',
+      },
+      ctx,
+    );
+  });
+}

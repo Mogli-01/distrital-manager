@@ -7,7 +7,8 @@ import { join } from 'node:path';
 import { isDeepStrictEqual } from 'node:util';
 import { loadWorld } from '../src/data/loader';
 import { validateSave } from '../src/data/saveFile';
-import { newGame, playRestOfSeason, seasonLabel, serializeGame, startNextSeason } from '../src/engine/season';
+import { divisionQuality, newGame, playRestOfSeason, seasonLabel, serializeGame, startNextSeason } from '../src/engine/season';
+import { overallFor } from '../src/engine/overall';
 
 const dataDir = join(import.meta.dirname, '..', 'src', 'data');
 const league = JSON.parse(readFileSync(join(dataDir, 'leagues', 'af-setubal-1div-2026-27.json'), 'utf8'));
@@ -19,6 +20,13 @@ for (const f of readdirSync(join(dataDir, 'squads')).filter((f) => f.endsWith('.
 const [seasonsArg = '3', clubId = 'grandolense', seedArg = '2026'] = process.argv.slice(2);
 const world = loadWorld(league, squads);
 const state = newGame({ world, userClubId: clubId, managerName: 'Treinador', seed: Number(seedArg) });
+
+const baseDivision = world.division.id;
+const ages = () => {
+  const ps = Object.values(state.players);
+  return (ps.reduce((s, p) => s + p.age, 0) / ps.length).toFixed(1);
+};
+console.log(`Qualidade média da ${world.division.name}: ${divisionQuality(state, baseDivision)} (idade média ${ages()})`);
 
 const t0 = performance.now();
 for (let i = 0; i < Number(seasonsArg); i++) {
@@ -39,6 +47,12 @@ for (let i = 0; i < Number(seasonsArg); i++) {
   }
   console.log(`\nMelhores marcadores: ${summary.topScorers.slice(0, 3).map((s) => `${s.name} (${s.clubName}) ${s.goals}`).join(', ')}`);
   console.log(`O teu clube: ${summary.user.position}.º na ${summary.user.divisionName}`);
+  const ups = Object.entries(state.progress).sort((a, b) => b[1] - a[1]).slice(0, 3)
+    .map(([id, d]) => { const p = state.players[id] ?? state.juniors[id]; return p ? `${p.name} ${p.age - 1}a ${d > 0 ? '+' : ''}${d} (→${overallFor(p.attributes, p.position)})` : id; });
+  const downs = Object.entries(state.progress).filter(([id]) => state.players[id]).sort((a, b) => a[1] - b[1]).slice(0, 3)
+    .map(([id, d]) => { const p = state.players[id] ?? state.juniors[id]; return p ? `${p.name} ${p.age - 1}a ${d}` : id; });
+  console.log(`Evolução: ${ups.join(', ')} | Quedas: ${downs.join(', ')}`);
+  console.log(`Qualidade média da ${world.division.name}: ${divisionQuality(state, baseDivision)} (idade média ${ages()})`);
 }
 
 // A gravação tem de voltar igual depois de gravar e carregar.
@@ -46,5 +60,5 @@ const json = serializeGame(state);
 const loaded = validateSave(JSON.parse(json));
 console.log(`\nGravação: ${(json.length / 1024).toFixed(0)} KB, carregada ${isDeepStrictEqual(JSON.parse(JSON.stringify(loaded)), JSON.parse(json)) ? 'sem diferenças' : 'COM DIFERENÇAS'}.`);
 console.log(`Tempo: ${((performance.now() - t0) / 1000).toFixed(1)} s\n`);
-console.log('Notícias recentes:');
-for (const n of state.news.slice(0, 8)) console.log(` - ${n}`);
+console.log('Mensagens recentes:');
+for (const m of state.inbox.slice(0, 10)) console.log(` - [${m.from}] ${m.title}${m.body ? ` — ${m.body}` : ''}`);

@@ -4,7 +4,7 @@
 
 import type { GameState } from './types';
 
-export const SAVE_VERSION = 2;
+export const SAVE_VERSION = 3;
 
 type RawSave = Record<string, unknown> & { version?: unknown };
 export type Migration = (save: RawSave) => RawSave;
@@ -17,6 +17,26 @@ export const MIGRATIONS: Record<number, Migration> = {
     userLineup: null,
     season: { objective: 'topHalf', ...(save.season as Record<string, unknown>) },
   }),
+  // v2 -> v3 (Parte 5): funções, bolas paradas, treino, juniores, balneário e caixa de mensagens.
+  2: (save) => {
+    const { news, ...rest } = save;
+    const lineup = save.userLineup as { slots: unknown[]; bench: unknown[] } | null;
+    const year = (save.season as { year?: number } | undefined)?.year ?? 2026;
+    const old = Array.isArray(news) ? (news as unknown[]).filter((n): n is string => typeof n === 'string') : [];
+    return {
+      ...rest,
+      userLineup: lineup ? { ...lineup, roles: lineup.slots.map(() => null) } : null,
+      setPieces: {},
+      savedTactics: [],
+      training: { focus: 'technical', intensity: 'normal' },
+      trainingLog: { weeks: 0, growth: 0, physical: 0, technical: 0, tactical: 0 },
+      juniors: {},
+      dressing: { benchStreak: {}, lastTalk: {}, promises: {} },
+      progress: {},
+      inbox: old.map((title, i) => ({ id: old.length - i, date: `${year}-08-01`, from: 'league', title, read: true })),
+      nextMessageId: old.length + 1,
+    };
+  },
 };
 
 export class SaveError extends Error {}

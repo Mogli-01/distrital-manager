@@ -1,5 +1,6 @@
 // Estatísticas da época: marcadores, assistências, cartões, notas.
 
+import { overallFor } from '../overall';
 import type { GameState } from './types';
 
 export interface PlayerStatLine {
@@ -39,4 +40,27 @@ export function leaders(state: GameState, metric: Metric, opts: { divisionId?: s
 export function averageRating(state: GameState, playerId: string): number | null {
   const s = state.seasonStats[playerId];
   return s && s.apps > 0 ? Math.round((s.ratingSum / s.apps) * 10) / 10 : null;
+}
+
+/**
+ * Qualidade média de uma divisão: média do geral dos `perClub` melhores de cada
+ * clube (o que conta para jogar). Serve para ver se há inflação de atributos.
+ */
+export function divisionQuality(state: GameState, divisionId: string, perClub = 16): number {
+  const clubs = Object.values(state.clubs).filter((c) => c.divisionId === divisionId);
+  if (clubs.length === 0) return 0;
+  let sum = 0;
+  let n = 0;
+  for (const club of clubs) {
+    const best = Object.values(state.players)
+      .filter((p) => p.clubId === club.id)
+      .map((p) => overallFor(p.attributes, p.position))
+      .sort((a, b) => b - a)
+      .slice(0, perClub);
+    for (const o of best) {
+      sum += o;
+      n++;
+    }
+  }
+  return n > 0 ? Math.round((sum / n) * 10) / 10 : 0;
 }

@@ -11,13 +11,15 @@ import type { Position } from '../constants';
 import { createRng, deriveSeed, type Rng } from '../rng';
 import { comment, type CommentaryKey } from './commentary';
 import { assignSlots, slotValue } from './lineup';
-import { FORMATION_SLOTS, SECTOR_SHARE, tacticModifiers } from './tactics';
+import { ROLES, validRole, type RoleId } from './roles';
+import { FORMATION_SLOTS, tacticModifiers } from './tactics';
 import type {
   Intervention,
   MatchEvent,
   MatchEventType,
   MatchInput,
   MatchOutput,
+  SetPieces,
   Side,
   Tactic,
   TeamStats,
@@ -28,7 +30,7 @@ export const MAX_SUBS = 5;
 /** Pesos do modelo. Afinados pelos testes de calibração (ver calibration.test.ts). */
 export const PARAMS = {
   homeAdvantage: 1.085,
-  possessionExp: 1.3,
+  possessionExp: 1.1,
   chanceBase: 0.27,
   chanceExp: 1.1,
   onTargetBase: 0.38,
@@ -49,6 +51,12 @@ export const PARAMS = {
   penaltyPerFoul: 0.012,
   penaltyOnTarget: 0.9,
   penaltyGoal: 0.82,
+  /** Livre direto à baliza depois de uma falta (que não seja penálti). */
+  freeKickShot: 0.03,
+  freeKickOnTarget: 0.36,
+  freeKickGoal: 0.2,
+  /** Efeito da liderança do capitão (decisões + compostura) na força da equipa, por ponto acima de 20. */
+  captainLead: 0.0005,
   injuryRate: 0.0014,
   fatigueBase: 0.24,
   subWindows: [60, 70, 80] as readonly number[],
@@ -60,6 +68,7 @@ export const PARAMS = {
 interface OnPitch {
   player: Player;
   slot: Position;
+  role: RoleId;
   /** Valor do jogador neste lugar, sem cansaço (calculado ao entrar). */
   base: number;
   fitness: number;
@@ -76,6 +85,7 @@ interface TeamState {
   subsUsed: number;
   tactic: Tactic;
   autoSubs: boolean;
+  setPieces: SetPieces;
   stats: Omit<TeamStats, 'possession'>;
   possessionMinutes: number;
 }
@@ -103,7 +113,7 @@ export interface MatchState {
 /** Vista de uma equipa durante o jogo (para o ecrã ao vivo). */
 export interface LiveTeamView {
   name: string;
-  onPitch: { player: Player; slot: Position; fitness: number; yellows: number }[];
+  onPitch: { player: Player; slot: Position; role: RoleId; fitness: number; yellows: number }[];
   bench: Player[];
   subsUsed: number;
   tactic: Tactic;
@@ -114,7 +124,7 @@ export function liveTeam(s: MatchState, side: Side): LiveTeamView {
   const t = s.teams[side];
   return {
     name: t.name,
-    onPitch: t.onPitch.map((op) => ({ player: op.player, slot: op.slot, fitness: op.fitness, yellows: op.yellows })),
+    onPitch: t.onPitch.map((op) => ({ player: op.player, slot: op.slot, role: op.role, fitness: op.fitness, yellows: op.yellows })),
     bench: t.bench.filter((p) => !t.out.has(p.id)),
     subsUsed: t.subsUsed,
     tactic: { ...t.tactic },
@@ -133,11 +143,14 @@ export function displayName(p: Player): string {
   return p.anonymized ? `Jogador ${p.number}` : p.name;
 }
 
-function enter(team: TeamState, s: MatchState, player: Player, slot: Position): OnPitch {
+function enter(team: TeamState, s: MatchState, player: Player, slot: Position, role?: RoleId): OnPitch {
   s.appeared.set(player.id, team.side);
   s.players.set(player.id, player);
-  return { player, slot, base: slotValue(player, slot), fitness: player.fitness, yellows: 0 };
+  return { player, slot, role: validRole(slot, role), base: slotValue(player, slot), fitness: player.fitness, yellows: 0 };
 }
+
+/** Contribuição do jogador para defesa, meio e ataque, conforme a função. */
+const shareOf = (op: OnPitch) => ROLES[op.role].share;
 
 export function createMatch(input: MatchInput, seed: number): MatchState {
   const rng = createRng(seed);
@@ -168,11 +181,12 @@ export function createMatch(input: MatchInput, seed: number): MatchState {
       subsUsed: 0,
       tactic: { ...t.tactic },
       autoSubs: t.autoSubs ?? true,
+      setPieces: { ...t.setPieces },
       stats: { goals: 0, shots: 0, shotsOnTarget: 0, corners: 0, fouls: 0, yellows: 0, reds: 0 },
       possessionMinutes: 0,
     };
     s.teams[side] = team;
-    team.onPitch = t.lineup.map((l) => enter(team, s, l.player, l.slot));
+    team.onPitch = t.lineup.map((l) => enter(team, s, l.player, l.slot, l.role));
     t.bench.forEach((p) => s.players.set(p.id, p));
   }
   return s;
@@ -230,16 +244,20 @@ function strength(s: MatchState, side: Side): Strength {
       def += 0.5 * e;
       continue;
     }
-    const share = SECTOR_SHARE[op.slot];
+    const share = shareOf(op);
     def += share.def * e;
     mid += share.mid * e;
     att += share.att * e;
   }
   const home = side === 'home' && !s.neutralVenue ? PARAMS.homeAdvantage : 1;
+  // Um bom capitão em campo dá um pequeno impulso à equipa.
+  const cap = captainOf(team);
+  const lead = cap ? 1 + PARAMS.captainLead * (leadership(cap.player) - 20) : 1;
+  const k = home * lead;
   return {
-    def: Math.max(1, def * mods.def * home),
-    mid: Math.max(1, mid * mods.mid * home),
-    att: Math.max(1, att * mods.att * home),
+    def: Math.max(1, def * mods.def * k),
+    mid: Math.max(1, mid * mods.mid * k),
+    att: Math.max(1, att * mods.att * k),
     chance: mods.chance,
     fatigue: mods.fatigue,
     fouls: mods.fouls,
@@ -304,7 +322,7 @@ function bestBenchFor(team: TeamState, slot: Position): Player | undefined {
 function substitute(s: MatchState, team: TeamState, outOp: OnPitch, inPlayer: Player): void {
   const idx = team.onPitch.indexOf(outOp);
   s.exitFitness.set(outOp.player.id, outOp.fitness);
-  team.onPitch[idx] = enter(team, s, inPlayer, outOp.slot);
+  team.onPitch[idx] = enter(team, s, inPlayer, outOp.slot, outOp.role);
   team.bench = team.bench.filter((p) => p.id !== inPlayer.id);
   team.out.add(outOp.player.id);
   team.subsUsed++;
@@ -349,7 +367,7 @@ function reassignFormation(team: TeamState): void {
   const assigned = assignSlots(team.onPitch.map((op) => op.player), slots);
   team.onPitch = assigned.map(({ player, slot }) => {
     const op = byId.get(player.id)!;
-    return { ...op, slot, base: slotValue(player, slot) };
+    return { ...op, slot, role: validRole(slot, null), base: slotValue(player, slot) };
   });
 }
 
@@ -372,9 +390,9 @@ function applyIntervention(s: MatchState, iv: Intervention): void {
 
 // ---------------------------------------------------------------- lances
 
-type ShotKind = 'open' | 'header' | 'penalty';
+type ShotKind = 'open' | 'header' | 'penalty' | 'freeKick';
 
-function shoot(s: MatchState, side: Side, ratio: number, kind: ShotKind, taker?: OnPitch): void {
+function shoot(s: MatchState, side: Side, ratio: number, kind: ShotKind, taker?: OnPitch, crosser?: OnPitch): void {
   const { rng } = s;
   const att = s.teams[side];
   const def = s.teams[other(side)];
@@ -382,17 +400,19 @@ function shoot(s: MatchState, side: Side, ratio: number, kind: ShotKind, taker?:
   const shooter =
     taker ??
     (kind === 'header'
-      ? pickWeighted(rng, shooters, (op) => op.player.attributes.heading * (0.3 + SECTOR_SHARE[op.slot].att + SECTOR_SHARE[op.slot].def * 0.4))
-      : pickWeighted(rng, shooters, (op) => op.player.attributes.shooting * (0.08 + SECTOR_SHARE[op.slot].att + 0.25 * SECTOR_SHARE[op.slot].mid)));
+      ? pickWeighted(rng, shooters.filter((op) => op !== crosser), (op) =>
+          op.player.attributes.heading * (0.3 + shareOf(op).att + shareOf(op).def * 0.4) * (ROLES[op.role].header ?? 1))
+      : pickWeighted(rng, shooters, (op) =>
+          op.player.attributes.shooting * (0.08 + shareOf(op).att + 0.25 * shareOf(op).mid) * (ROLES[op.role].shot ?? 1)));
   if (!shooter) return;
 
-  let assister: OnPitch | undefined;
-  if (kind !== 'penalty' && rng.next() < PARAMS.assistChance) {
+  let assister: OnPitch | undefined = crosser;
+  if (!assister && kind !== 'penalty' && kind !== 'freeKick' && rng.next() < PARAMS.assistChance) {
     const others = shooters.filter((op) => op !== shooter);
     assister = pickWeighted(rng, others, (op) =>
       kind === 'header'
-        ? op.player.attributes.crossing * (0.2 + SECTOR_SHARE[op.slot].mid + SECTOR_SHARE[op.slot].att)
-        : op.player.attributes.passing * (0.1 + SECTOR_SHARE[op.slot].mid + SECTOR_SHARE[op.slot].att),
+        ? op.player.attributes.crossing * (0.2 + shareOf(op).mid + shareOf(op).att)
+        : op.player.attributes.passing * (0.1 + shareOf(op).mid + shareOf(op).att),
     );
   }
 
@@ -407,6 +427,8 @@ function shoot(s: MatchState, side: Side, ratio: number, kind: ShotKind, taker?:
   const pOn =
     kind === 'penalty'
       ? PARAMS.penaltyOnTarget
+      : kind === 'freeKick'
+        ? PARAMS.freeKickOnTarget + PARAMS.onTargetFinish * (finish - 10)
       : kind === 'header'
         ? PARAMS.headerOnTarget + PARAMS.onTargetFinish * (finish - 10)
         : PARAMS.onTargetBase + PARAMS.onTargetFinish * (finish - 10) + PARAMS.onTargetRatio * (ratio - 1);
@@ -416,7 +438,7 @@ function shoot(s: MatchState, side: Side, ratio: number, kind: ShotKind, taker?:
       push(s, 'penaltyMiss', 'penaltyMiss', { side, p: shooter.player });
       rate(s, shooter.player.id, -0.6);
     } else {
-      push(s, 'shot', kind === 'header' ? 'missHeader' : 'miss', { side, p: shooter.player });
+      push(s, 'shot', kind === 'header' ? 'missHeader' : kind === 'freeKick' ? 'missFreeKick' : 'miss', { side, p: shooter.player });
       rate(s, shooter.player.id, -0.05);
       if (kind === 'open' && rng.next() < PARAMS.blockedToCorner) corner(s, side, ratio);
     }
@@ -424,17 +446,24 @@ function shoot(s: MatchState, side: Side, ratio: number, kind: ShotKind, taker?:
   }
 
   att.stats.shotsOnTarget++;
-  const base = kind === 'penalty' ? PARAMS.penaltyGoal : kind === 'header' ? PARAMS.headerGoal : PARAMS.goalBase;
+  const base =
+    kind === 'penalty' ? PARAMS.penaltyGoal
+      : kind === 'header' ? PARAMS.headerGoal
+        : kind === 'freeKick' ? PARAMS.freeKickGoal
+          : PARAMS.goalBase;
   const pGoal = clamp(base + PARAMS.goalSkill * (finish - gkSkill), 0.05, 0.95);
   if (rng.next() < pGoal) {
     att.stats.goals++;
     const key: CommentaryKey =
-      kind === 'penalty' ? 'goalPenalty' : kind === 'header' ? 'goalHeader' : assister ? 'goalAssisted' : 'goal';
+      kind === 'penalty' ? 'goalPenalty'
+        : kind === 'freeKick' ? 'goalFreeKick'
+          : kind === 'header' ? 'goalHeader'
+            : assister ? 'goalAssisted' : 'goal';
     push(s, 'goal', key, { side, p: shooter.player, a: assister?.player });
     rate(s, shooter.player.id, 1.1);
     rate(s, assister?.player.id, 0.6);
     rate(s, gk?.player.id, -0.35);
-    for (const op of def.onPitch) if (SECTOR_SHARE[op.slot].def >= 0.7) rate(s, op.player.id, -0.12);
+    for (const op of def.onPitch) if (shareOf(op).def >= 0.7) rate(s, op.player.id, -0.12);
     return;
   }
 
@@ -445,21 +474,60 @@ function shoot(s: MatchState, side: Side, ratio: number, kind: ShotKind, taker?:
     rate(s, shooter.player.id, -0.6);
     return;
   }
-  push(s, 'save', kind === 'header' ? 'saveHeader' : 'save', { side, p: shooter.player, a: gk?.player });
+  push(s, 'save', kind === 'header' ? 'saveHeader' : kind === 'freeKick' ? 'saveFreeKick' : 'save', {
+    side,
+    p: shooter.player,
+    a: gk?.player,
+  });
   if (rng.next() < PARAMS.saveToCorner) corner(s, side, ratio);
 }
 
 function corner(s: MatchState, side: Side, ratio: number): void {
-  s.teams[side].stats.corners++;
-  push(s, 'corner', 'corner', { side });
-  if (s.rng.next() < PARAMS.cornerHeader) shoot(s, side, ratio, 'header');
+  const team = s.teams[side];
+  team.stats.corners++;
+  const taker = takerFor(team, 'corners');
+  push(s, 'corner', 'corner', { side, p: taker?.player });
+  // Um bom marcador de cantos cria mais cabeceamentos perigosos.
+  const quality = taker ? clamp(1 + 0.01 * (taker.player.attributes.crossing - 12), 0.85, 1.1) : 1;
+  if (s.rng.next() < PARAMS.cornerHeader * quality) shoot(s, side, ratio, 'header', undefined, taker);
+}
+
+type SetPieceKind = 'penalties' | 'corners' | 'freeKicks';
+
+const SET_PIECE_SKILL: Record<SetPieceKind, (p: Player) => number> = {
+  penalties: (p) => p.attributes.shooting + p.attributes.composure,
+  corners: (p) => p.attributes.crossing * 2 + p.attributes.passing,
+  freeKicks: (p) => p.attributes.shooting * 2 + p.attributes.crossing + p.attributes.composure,
+};
+
+/** Marcador escolhido, se estiver em campo; senão, o melhor jogador de campo para isso. */
+function takerFor(team: TeamState, kind: SetPieceKind): OnPitch | undefined {
+  const chosen = team.setPieces[kind];
+  const field = outfield(team);
+  const op = chosen ? field.find((o) => o.player.id === chosen) : undefined;
+  if (op) return op;
+  let best: OnPitch | undefined;
+  for (const o of field) if (!best || SET_PIECE_SKILL[kind](o.player) > SET_PIECE_SKILL[kind](best.player)) best = o;
+  return best;
+}
+
+const leadership = (p: Player) => p.attributes.decisions + p.attributes.composure;
+
+/** O capitão escolhido, se estiver em campo; senão, o melhor líder em campo. */
+function captainOf(team: TeamState): OnPitch | undefined {
+  const chosen = team.setPieces.captain;
+  const op = chosen ? team.onPitch.find((o) => o.player.id === chosen) : undefined;
+  if (op) return op;
+  let best: OnPitch | undefined;
+  for (const o of team.onPitch) if (!best || leadership(o.player) > leadership(best.player)) best = o;
+  return best;
 }
 
 function foul(s: MatchState, attSide: Side, defSide: Side, ratio: number): void {
   const { rng } = s;
   const def = s.teams[defSide];
   // Quem já tem amarelo arrisca menos.
-  const fouler = pickWeighted(rng, outfield(def), (op) => (0.6 + SECTOR_SHARE[op.slot].def + 0.5 * SECTOR_SHARE[op.slot].mid) * (op.yellows ? 0.5 : 1));
+  const fouler = pickWeighted(rng, outfield(def), (op) => (0.6 + shareOf(op).def + 0.5 * shareOf(op).mid) * (op.yellows ? 0.5 : 1));
   if (!fouler) return;
   def.stats.fouls++;
   rate(s, fouler.player.id, -0.05);
@@ -488,14 +556,14 @@ function foul(s: MatchState, attSide: Side, defSide: Side, ratio: number): void 
     }
   }
 
+  const att = s.teams[attSide];
   if (isPenalty) {
-    const att = s.teams[attSide];
-    const taker = [...outfield(att)].sort(
-      (a, b) =>
-        b.player.attributes.shooting + b.player.attributes.composure -
-        (a.player.attributes.shooting + a.player.attributes.composure),
-    )[0];
+    const taker = takerFor(att, 'penalties');
     if (taker) shoot(s, attSide, ratio, 'penalty', taker);
+  } else if (rng.next() < PARAMS.freeKickShot) {
+    // Livre direto perigoso.
+    const taker = takerFor(att, 'freeKicks');
+    if (taker) shoot(s, attSide, ratio, 'freeKick', taker);
   }
 }
 
@@ -512,7 +580,8 @@ function injury(s: MatchState, side: Side): void {
 function tire(team: TeamState, mods: number): void {
   for (const op of team.onPitch) {
     const stamina = op.player.attributes.stamina;
-    const drain = PARAMS.fatigueBase * mods * (1.35 - 0.035 * stamina) * (op.slot === 'GR' ? 0.3 : 1);
+    const drain =
+      PARAMS.fatigueBase * mods * (1.35 - 0.035 * stamina) * (op.slot === 'GR' ? 0.3 : 1) * (ROLES[op.role].fatigue ?? 1);
     op.fitness = Math.max(0, op.fitness - drain);
   }
 }
