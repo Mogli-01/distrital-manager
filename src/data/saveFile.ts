@@ -1,0 +1,94 @@
+// Leitura de gravações (IndexedDB ou ficheiro .json importado):
+// migra para a versão atual e valida a estrutura com Zod.
+
+import { z } from 'zod';
+import { migrateSave, SaveError } from '../engine/season/save';
+import type { GameState } from '../engine/season/types';
+import { FORMATIONS } from '../engine/match/types';
+import { ClubSchema, DivisionSchema, FixtureSchema, PlayerSchema } from './schemas';
+
+const level3 = z.union([z.literal(-1), z.literal(0), z.literal(1)]);
+const TacticSchema = z.object({
+  formation: z.enum(FORMATIONS),
+  mentality: z.union([z.literal(-2), z.literal(-1), z.literal(0), z.literal(1), z.literal(2)]),
+  pressing: level3,
+  tempo: level3,
+  width: level3,
+});
+
+const int = z.number().int();
+const nonNeg = int.nonnegative();
+
+const TableEntrySchema = z.object({
+  clubId: z.string(), name: z.string(),
+  played: nonNeg, won: nonNeg, drawn: nonNeg, lost: nonNeg,
+  goalsFor: nonNeg, goalsAgainst: nonNeg, points: nonNeg,
+});
+
+export const GameStateSchema = z.object({
+  version: int,
+  seed: nonNeg,
+  managerName: z.string(),
+  userClubId: z.string(),
+  divisions: z.record(z.string(), DivisionSchema),
+  clubs: z.record(z.string(), ClubSchema),
+  players: z.record(z.string(), PlayerSchema),
+  status: z.record(z.string(), z.object({ injury: nonNeg, suspension: nonNeg, yellows: nonNeg })),
+  tactics: z.record(z.string(), TacticSchema),
+  season: z.object({
+    year: int,
+    seed: nonNeg,
+    competitions: z.array(
+      z.object({
+        divisionId: z.string(),
+        clubIds: z.array(z.string()),
+        fixtures: z.array(FixtureSchema),
+        results: z.record(z.string(), z.object({ homeGoals: nonNeg, awayGoals: nonNeg })),
+        teamOfRound: z.record(z.string(), z.array(z.string())),
+      }),
+    ),
+    nextRound: int.min(1),
+    finished: z.boolean(),
+  }),
+  seasonStats: z.record(
+    z.string(),
+    z.object({ clubId: z.string(), apps: nonNeg, goals: nonNeg, assists: nonNeg, yellows: nonNeg, reds: nonNeg, ratingSum: z.number() }),
+  ),
+  history: z.array(
+    z.object({
+      year: int,
+      divisions: z.array(
+        z.object({
+          divisionId: z.string(), name: z.string(), table: z.array(TableEntrySchema),
+          promoted: z.array(z.string()), relegated: z.array(z.string()),
+        }),
+      ),
+      topScorers: z.array(z.object({ playerId: z.string(), name: z.string(), clubName: z.string(), goals: nonNeg })),
+      user: z.object({ clubId: z.string(), divisionName: z.string(), position: int }),
+    }),
+  ),
+  news: z.array(z.string()),
+});
+
+/** Converte texto JSON numa gravação válida e atual. Erros em PT-PT. */
+export function parseSave(text: string): GameState {
+  let raw: unknown;
+  try {
+    raw = JSON.parse(text);
+  } catch {
+    throw new SaveError('O ficheiro não é JSON válido.');
+  }
+  return validateSave(raw);
+}
+
+export function validateSave(raw: unknown): GameState {
+  const migrated = migrateSave(raw);
+  const result = GameStateSchema.safeParse(migrated);
+  if (!result.success) {
+    const first = result.error.issues[0];
+    throw new SaveError(`Gravação danificada (${first?.path.map(String).join('.') || 'raiz'}: ${first?.message}).`);
+  }
+  const state = result.data as GameState;
+  if (!state.clubs[state.userClubId]) throw new SaveError('Gravação danificada: o clube do treinador não existe.');
+  return state;
+}

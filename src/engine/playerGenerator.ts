@@ -162,6 +162,38 @@ function pickAge(rng: Rng): number {
   ]);
 }
 
+/**
+ * Jovens da formação (nomes gerados) que sobem ao plantel no fim da época.
+ * `takenNumbers` evita números já usados no clube; `seed` varia os nomes de jogo para jogo.
+ */
+export function generateYouth(
+  ctx: ClubContext,
+  count: number,
+  takenNumbers: ReadonlySet<number>,
+  seed = 0,
+): Player[] {
+  const rng = createRng(hashString(`youth:${seed}:${ctx.clubId}:${ctx.seasonEndYear}`));
+  const used = new Set(takenNumbers);
+  return Array.from({ length: count }, (_, i) => {
+    const position = rng.pick(SQUAD_TEMPLATE);
+    let number = 30;
+    while (used.has(number) && number < 99) number++;
+    used.add(number);
+    return completePlayer(
+      {
+        id: `${ctx.clubId}-y${ctx.seasonEndYear}-${i + 1}`,
+        name: `${rng.pick(FIRST_NAMES)} ${rng.pick(LAST_NAMES)}`,
+        number,
+        age: rng.int(17, 18),
+        nationality: rng.weighted(NATIONALITIES),
+        position,
+        origin: 'generated',
+      },
+      ctx,
+    );
+  });
+}
+
 /** Plantel gerado (22 jogadores) para um clube sem ficheiro de plantel. */
 export function generateSquad(ctx: ClubContext): Player[] {
   const rng = createRng(hashString(`squad:${ctx.clubId}`));
