@@ -3,7 +3,7 @@ import { ATTRIBUTE_KEYS, ATTRIBUTE_MAX, ATTRIBUTE_MIN, POSITIONS, type Attribute
 
 export { calculateOverall } from '../engine/overall';
 
-const id = z.string().regex(/^[a-z0-9-]+$/, 'Só letras minúsculas, números e hífenes');
+const id = z.string().regex(/^[a-z0-9-]+$/, 'SÃ³ letras minÃºsculas, nÃºmeros e hÃ­fenes');
 const hexColor = z.string().regex(/^#[0-9a-fA-F]{6}$/, 'Cor em formato #RRGGBB');
 const isoDate = z.string().regex(/^\d{4}-\d{2}-\d{2}$/, 'Data em formato AAAA-MM-DD');
 
@@ -30,10 +30,10 @@ export const ClubSchema = z.object({
   /** Caminho do emblema real (opcional). Por defeito procura public/emblems/<id>.png|.svg. */
   emblem: z.string().optional(),
   reputation: z.number().int().min(1).max(100),
-  /** Orçamento anual em euros. */
+  /** OrÃ§amento anual em euros. */
   budget: z.number().int().nonnegative(),
   divisionId: id,
-  /** Campos cujo valor é uma estimativa, a confirmar. */
+  /** Campos cujo valor Ã© uma estimativa, a confirmar. */
   estimated: z.array(z.enum(CLUB_ESTIMABLE_FIELDS)),
 });
 export type Club = z.infer<typeof ClubSchema>;
@@ -44,18 +44,18 @@ export const PlayerSchema = z.object({
   id: z.string().min(1),
   name: z.string().min(1),
   number: z.number().int().min(1).max(99),
-  age: z.number().int().min(15).max(45),
+  age: z.number().int().min(15).max(50),
   nationality: z.string().min(1),
   position: PositionSchema,
   secondaryPositions: z.array(PositionSchema),
   preferredFoot: z.enum(['left', 'right', 'both']),
   attributes: AttributesSchema,
-  /** Geral máximo que o jogador pode atingir (1-100). */
+  /** Geral mÃ¡ximo que o jogador pode atingir (1-100). */
   potential: z.number().int().min(1).max(100),
   morale: z.number().int().min(0).max(100),
   fitness: z.number().int().min(0).max(100),
   contract: z.object({
-    /** Salário mensal em euros. */
+    /** SalÃ¡rio mensal em euros. */
     wage: z.number().int().nonnegative(),
     expires: isoDate,
   }),
@@ -65,12 +65,12 @@ export const PlayerSchema = z.object({
 });
 export type Player = z.infer<typeof PlayerSchema>;
 
-/** Jogador real tal como é escrito à mão em src/data/squads/<clubId>.json. */
+/** Jogador real tal como Ã© escrito Ã  mÃ£o em src/data/squads/<clubId>.json. */
 export const SquadEntrySchema = z.object({
   name: z.string().min(1),
   number: z.number().int().min(1).max(99),
   position: PositionSchema,
-  age: z.number().int().min(15).max(45),
+  age: z.number().int().min(15).max(50),
   nationality: z.string().min(1).default('Portugal'),
 });
 export type SquadEntry = z.infer<typeof SquadEntrySchema>;
@@ -82,14 +82,14 @@ export const SquadFileSchema = z
     const seen = new Set<number>();
     players.forEach((p, i) => {
       if (seen.has(p.number)) {
-        ctx.addIssue({ code: 'custom', path: [i, 'number'], message: `Número ${p.number} repetido` });
+        ctx.addIssue({ code: 'custom', path: [i, 'number'], message: `NÃºmero ${p.number} repetido` });
       }
       seen.add(p.number);
     });
   });
 export type SquadFile = z.infer<typeof SquadFileSchema>;
 
-// ---------- Divisão, época e jogos ----------
+// ---------- DivisÃ£o, Ã©poca e jogos ----------
 
 export const DivisionSchema = z.object({
   id,
@@ -147,7 +147,7 @@ export const LeagueFileSchema = z
       ctx.addIssue({
         code: 'custom',
         path: ['clubs'],
-        message: `A divisão tem ${league.division.teamCount} equipas mas há ${league.clubs.length} clubes`,
+        message: `A divisÃ£o tem ${league.division.teamCount} equipas mas hÃ¡ ${league.clubs.length} clubes`,
       });
     }
     const ids = new Set<string>();
@@ -155,7 +155,7 @@ export const LeagueFileSchema = z
       if (ids.has(c.id)) ctx.addIssue({ code: 'custom', path: ['clubs', i, 'id'], message: `id ${c.id} repetido` });
       ids.add(c.id);
       if (c.divisionId !== league.division.id) {
-        ctx.addIssue({ code: 'custom', path: ['clubs', i, 'divisionId'], message: 'divisionId diferente da divisão' });
+        ctx.addIssue({ code: 'custom', path: ['clubs', i, 'divisionId'], message: 'divisionId diferente da divisÃ£o' });
       }
     });
   });

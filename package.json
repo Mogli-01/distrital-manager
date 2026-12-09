@@ -10,7 +10,8 @@
     "test": "vitest run",
     "test:watch": "vitest",
     "sim": "tsx scripts/sim.ts",
-    "calibrate": "tsx scripts/calibrate.ts"
+    "calibrate": "tsx scripts/calibrate.ts",
+    "season": "tsx scripts/season.ts"
   },
   "dependencies": {
     "idb-keyval": "^6.2.2",

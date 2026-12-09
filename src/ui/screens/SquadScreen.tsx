@@ -1,5 +1,6 @@
 import { calculateOverall, type Club, type Player } from '../../data/schemas';
 import { POSITIONS } from '../../engine/constants';
+import { useGameStore } from '../../store/useGameStore';
 import { useWorldStore } from '../../store/useWorldStore';
 import { Emblem } from '../components/Emblem';
 
@@ -50,8 +51,16 @@ function PlayerRow({ player }: { player: Player }) {
 export function SquadScreen({ clubId }: { clubId: string }) {
   const world = useWorldStore((s) => s.world);
   const selectClub = useWorldStore((s) => s.selectClub);
+  const startNewGame = useGameStore((s) => s.startNewGame);
+  const managerDraft = useGameStore((s) => s.managerDraft);
+  const free = useGameStore((s) => s.freeSlot());
   const club = world.clubs.find((c) => c.id === clubId);
   if (!club) return null;
+
+  const start = () => {
+    if (free === null) return;
+    void startNewGame(club.id, managerDraft, free).then(() => selectClub(null));
+  };
 
   const players = [...(world.playersByClub[club.id] ?? [])].sort(
     (a, b) => POSITIONS.indexOf(a.position) - POSITIONS.indexOf(b.position) || a.number - b.number,
@@ -71,6 +80,11 @@ export function SquadScreen({ clubId }: { clubId: string }) {
       </header>
 
       <ClubInfo club={club} />
+
+      <button className="btn primary wide" disabled={free === null} onClick={start}>
+        Treinar este clube
+      </button>
+      {free === null && <p className="muted small">As 3 gravações estão ocupadas: apaga uma no ecrã inicial.</p>}
 
       <h2>Plantel ({players.length})</h2>
       <ul className="list">

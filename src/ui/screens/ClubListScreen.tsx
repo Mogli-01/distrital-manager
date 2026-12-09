@@ -1,5 +1,6 @@
 import { useWorldStore } from '../../store/useWorldStore';
 import { Emblem } from '../components/Emblem';
+import { ErrorBanner, SavesPanel } from '../components/SavesPanel';
 
 export function ClubListScreen() {
   const world = useWorldStore((s) => s.world);
@@ -14,6 +15,9 @@ export function ClubListScreen() {
           {world.division.name} · {world.season}
         </p>
       </header>
+
+      <ErrorBanner />
+      <SavesPanel />
 
       {world.warnings.length > 0 && (
         <ul className="warnings">

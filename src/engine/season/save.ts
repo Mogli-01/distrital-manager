@@ -1,0 +1,44 @@
+// Formato das gravações: versão e migrações.
+// Quando o GameState mudar de forma, sobe SAVE_VERSION e acrescenta uma migração
+// em MIGRATIONS que converte a versão anterior na nova.
+
+import type { GameState } from './types';
+
+export const SAVE_VERSION = 1;
+
+type RawSave = Record<string, unknown> & { version?: unknown };
+export type Migration = (save: RawSave) => RawSave;
+
+/** MIGRATIONS[n] converte uma gravação da versão n para a versão n + 1. */
+export const MIGRATIONS: Record<number, Migration> = {};
+
+export class SaveError extends Error {}
+
+/** Aplica as migrações necessárias até à versão atual. Não valida o conteúdo. */
+export function migrateSave(
+  raw: unknown,
+  migrations: Record<number, Migration> = MIGRATIONS,
+  target = SAVE_VERSION,
+): RawSave {
+  if (typeof raw !== 'object' || raw === null || Array.isArray(raw)) {
+    throw new SaveError('O ficheiro não é uma gravação válida.');
+  }
+  let save = raw as RawSave;
+  const version = save.version;
+  if (typeof version !== 'number' || !Number.isInteger(version) || version < 0) {
+    throw new SaveError('A gravação não tem versão.');
+  }
+  if (version > target) {
+    throw new SaveError(`Esta gravação é de uma versão mais recente do jogo (v${version}). Atualiza o jogo.`);
+  }
+  for (let v = version; v < target; v++) {
+    const migrate = migrations[v];
+    if (!migrate) throw new SaveError(`Não há forma de converter gravações da versão ${v}.`);
+    save = { ...migrate(save), version: v + 1 };
+  }
+  return save;
+}
+
+export function serializeGame(state: GameState): string {
+  return JSON.stringify({ ...state, version: SAVE_VERSION });
+}
