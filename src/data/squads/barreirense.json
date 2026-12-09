@@ -1,0 +1,22 @@
+[
+  {"name":"Diogo Almeida","number":9,"position":"GR","age":24,"nationality":"Portugal"},
+  {"name":"Khumbula Duma","number":12,"position":"GR","age":25,"nationality":"África do Sul"},
+  {"name":"Calilo Cissé","number":2,"position":"DC","age":24,"nationality":"Guiné-Bissau"},
+  {"name":"Matheus Prado","number":3,"position":"DC","age":21,"nationality":"Brasil"},
+  {"name":"Dionatan Santos","number":4,"position":"DC","age":21,"nationality":"Brasil"},
+  {"name":"Guilherme Candeias","number":5,"position":"DC","age":21,"nationality":"Portugal"},
+  {"name":"Ézio Pinto","number":6,"position":"DC","age":29,"nationality":"Portugal"},
+  {"name":"Tiago Nunes","number":17,"position":"DC","age":25,"nationality":"Portugal"},
+  {"name":"Wender Gabriel","number":18,"position":"DC","age":21,"nationality":"Brasil"},
+  {"name":"Ricardo Moreira","number":21,"position":"DC","age":24,"nationality":"Portugal"},
+  {"name":"Iero Seidi","number":22,"position":"DC","age":23,"nationality":"Guiné-Bissau"},
+  {"name":"Pedro José","number":23,"position":"DC","age":24,"nationality":"Portugal"},
+  {"name":"Tomás Gutierres","number":7,"position":"MC","age":24,"nationality":"Portugal"},
+  {"name":"Marcelino Sá","number":8,"position":"MC","age":24,"nationality":"Guiné-Bissau"},
+  {"name":"João Bandeira","number":10,"position":"MC","age":31,"nationality":"Portugal"},
+  {"name":"Miguel Hernandez","number":11,"position":"MC","age":27,"nationality":"Portugal"},
+  {"name":"Rodrigo Loureiro","number":14,"position":"MC","age":20,"nationality":"Portugal"},
+  {"name":"Danilson Veiga","number":16,"position":"MC","age":23,"nationality":"Cabo Verde"},
+  {"name":"Ricardo Canário","number":20,"position":"MC","age":21,"nationality":"Portugal"},
+  {"name":"João Ratinho","number":24,"position":"PL","age":23,"nationality":"Portugal"}
+]

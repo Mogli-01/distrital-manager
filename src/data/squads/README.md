@@ -24,6 +24,14 @@ Os atributos não se escrevem aqui: o jogo estima-os a partir da posição, da i
 do nível da divisão e da reputação do clube. São sempre estimativas, não dados reais.
 Se o ficheiro tiver erros, o jogo avisa e usa um plantel gerado.
 
+## Origem dos dados atuais (2026/27)
+
+Os 16 planteis foram recolhidos do zerozero.pt a 9/12/2026, com autorização do autor do projeto.
+- Ficaram de fora os jogadores com menos de 18 anos.
+- O zerozero só dá a posição geral, por isso Defesa ficou DC, Médio ficou MC e Avançado ficou PL. Corrige os laterais, extremos, etc. à mão.
+- Os jogadores sem número, ou com número repetido, receberam o primeiro número livre.
+- Um jogador sem idade no zerozero ficou com 24 anos (estimado).
+
 ## Nomes dos ficheiros (clubId)
 
 | clubId | Clube |
