@@ -3,11 +3,13 @@
 
 import type { Player } from '../../data/schemas';
 import { assignSlots, autoPickBench, slotValue } from '../match/lineup';
+import { validRole, type RoleId } from '../match/roles';
 import { FORMATION_SLOTS } from '../match/tactics';
-import type { Formation, LineupSlot } from '../match/types';
-import type { GameState, UserLineup } from './types';
+import type { Formation, LineupSlot, SetPieces, Tactic } from '../match/types';
+import type { GameState, SavedTactic, UserLineup } from './types';
 
 export const BENCH_SIZE = 7;
+export const MAX_SAVED_TACTICS = 3;
 
 const clubSquad = (state: GameState, clubId: string) =>
   Object.values(state.players).filter((p) => p.clubId === clubId);
@@ -74,9 +76,10 @@ export function teamSheet(state: GameState, clubId: string): TeamSheet {
       used.add(best.id);
     }
   });
-  const lineup = chosen
-    .map((p, i) => (p ? { player: p, slot: slots[i]! } : null))
-    .filter((l): l is LineupSlot => !!l);
+  const lineup: LineupSlot[] = [];
+  chosen.forEach((p, i) => {
+    if (p) lineup.push({ player: p, slot: slots[i]!, role: validRole(slots[i]!, user?.roles?.[i]) });
+  });
 
   const bench = user
     ? user.bench.filter((id) => inPool.has(id) && !used.has(id)).map((id) => state.players[id]!)
@@ -94,7 +97,38 @@ export function currentUserLineup(state: GameState): UserLineup {
   return {
     slots: slots.map((_, i) => sheet.lineup[i]?.player.id ?? null),
     bench: sheet.bench.map((p) => p.id),
+    roles: slots.map((_, i) => state.userLineup?.roles?.[i] ?? null),
   };
+}
+
+/** Muda a função de um lugar do onze. */
+export function setSlotRole(state: GameState, index: number, role: RoleId): UserLineup {
+  const l = currentUserLineup(state);
+  const slot = FORMATION_SLOTS[state.tactics[state.userClubId]?.formation ?? '4-4-2'][index];
+  if (!slot) throw new Error('Lugar inválido');
+  l.roles[index] = validRole(slot, role) === role ? role : null;
+  return l;
+}
+
+/** Capitão e marcadores: só ficam ids de jogadores do clube. */
+export function cleanSetPieces(state: GameState, sp: SetPieces): SetPieces {
+  const ok = (id: string | null | undefined) => (id && state.players[id]?.clubId === state.userClubId ? id : null);
+  return { captain: ok(sp.captain), penalties: ok(sp.penalties), corners: ok(sp.corners), freeKicks: ok(sp.freeKicks) };
+}
+
+/** Guarda a tática atual (formação, instruções e funções) num dos 3 espaços. */
+export function saveTacticSlot(state: GameState, index: number, name: string): SavedTactic[] {
+  if (!Number.isInteger(index) || index < 0 || index >= MAX_SAVED_TACTICS) throw new Error('Espaço inválido');
+  const tactic: Tactic = { ...state.tactics[state.userClubId]! };
+  const list = [...state.savedTactics];
+  const entry: SavedTactic = {
+    name: name.trim().slice(0, 24) || `Tática ${index + 1}`,
+    tactic,
+    roles: [...currentUserLineup(state).roles],
+  };
+  if (index >= list.length) list.push(entry);
+  else list[index] = entry;
+  return list;
 }
 
 export type LineupRef = { kind: 'slot'; index: number } | { kind: 'bench'; index: number } | { kind: 'reserve'; playerId: string };
@@ -159,5 +193,5 @@ export function lineupForFormation(state: GameState, formation: Formation): User
     taken.add(i);
     newSlots[i] = a.player.id;
   }
-  return { slots: newSlots, bench: l.bench };
+  return { slots: newSlots, bench: l.bench, roles: slots.map(() => null) };
 }

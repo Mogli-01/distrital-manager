@@ -10,16 +10,21 @@ interface NavStore {
   tab: Tab;
   /** Ficha de jogador aberta (por cima do separador). */
   playerId: string | null;
+  /** Caixa de mensagens aberta. */
+  inbox: boolean;
   go: (screen: Screen) => void;
   setTab: (tab: Tab) => void;
   openPlayer: (id: string | null) => void;
+  openInbox: (open: boolean) => void;
 }
 
 export const useNavStore = create<NavStore>((set) => ({
   screen: 'start',
   tab: 'home',
   playerId: null,
-  go: (screen) => set({ screen, playerId: null }),
-  setTab: (tab) => set({ tab, playerId: null }),
+  inbox: false,
+  go: (screen) => set({ screen, playerId: null, inbox: false }),
+  setTab: (tab) => set({ tab, playerId: null, inbox: false }),
   openPlayer: (playerId) => set({ playerId }),
+  openInbox: (inbox) => set({ inbox, playerId: null }),
 }));

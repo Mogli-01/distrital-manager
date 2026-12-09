@@ -3,6 +3,7 @@ import type { Club } from '../../data/schemas';
 import {
   competitionOf,
   OBJECTIVE_LABELS,
+  opponentReport,
   seasonLabel,
   standings,
   teamSheet,
@@ -15,6 +16,7 @@ import { useNavStore } from '../../store/useNavStore';
 import { useSettingsStore } from '../../store/useSettingsStore';
 import { dateLabel } from '../components/common';
 import { Emblem } from '../components/Emblem';
+import { MessageItem } from './Inbox';
 
 export function HomeTab() {
   const game = useGameStore((s) => s.game)!;
@@ -25,6 +27,8 @@ export function HomeTab() {
   const lastSummary = useGameStore((s) => s.lastSummary);
   const liveMatches = useSettingsStore((s) => s.liveMatches);
   const setTab = useNavStore((s) => s.setTab);
+  const openInbox = useNavStore((s) => s.openInbox);
+  const pendingTalks = game.inbox.filter((m) => m.talk && m.talk.answer === null);
 
   const next = userFixture(game);
   const table = useMemo(() => standings(game, game.clubs[game.userClubId]!.divisionId), [game]);
@@ -92,13 +96,34 @@ export function HomeTab() {
         </button>
       )}
 
+      {pendingTalks.length > 0 && (
+        <>
+          <h2>Querem falar contigo</h2>
+          <ul className="inbox">
+            {pendingTalks.map((m) => (
+              <MessageItem key={m.id} message={m} />
+            ))}
+          </ul>
+        </>
+      )}
+
+      {!game.season.finished && next && <ScoutReport game={game} />}
+
       <LastResults game={game} />
 
-      <h2>Notícias</h2>
-      <ul className="news">
-        {game.news.slice(0, 10).map((n, i) => (
-          <li key={i}>{n}</li>
-        ))}
+      <div className="row-actions">
+        <h2>Mensagens</h2>
+        <button className="link" onClick={() => openInbox(true)}>
+          Ver todas
+        </button>
+      </div>
+      <ul className="inbox">
+        {game.inbox
+          .filter((m) => !(m.talk && m.talk.answer === null))
+          .slice(0, 5)
+          .map((m) => (
+            <MessageItem key={m.id} message={m} />
+          ))}
       </ul>
     </section>
   );
@@ -108,21 +133,62 @@ function NextMatchCard({ game }: { game: GameState }) {
   const next = userFixture(game)!;
   const f = next.fixture;
   const home = f.homeClubId === game.userClubId;
-  const opponentId = home ? f.awayClubId : f.homeClubId;
-  const table = standings(game, game.clubs[opponentId]!.divisionId);
-  const oppRow = table.find((r) => r.clubId === opponentId);
-  const oppPos = table.findIndex((r) => r.clubId === opponentId) + 1;
   return (
     <div className="card">
       <p className="muted small">
         Jornada {f.round} · {dateLabel(f.date)} · {home ? 'em casa' : 'fora'}
       </p>
       <Fixture game={game} home={f.homeClubId} away={f.awayClubId} />
-      {oppRow && oppRow.played > 0 && (
-        <p className="muted small center">
-          {game.clubs[opponentId]!.shortName}: {oppPos}.º · forma {oppRow.form.join(' ') || '—'}
-        </p>
-      )}
+    </div>
+  );
+}
+
+const FORM_CLASS = { V: 'f-V', E: 'f-E', D: 'f-D' } as const;
+
+/** Relatório do adjunto sobre o próximo adversário. */
+function ScoutReport({ game }: { game: GameState }) {
+  const report = useMemo(() => opponentReport(game), [game]);
+  const openPlayer = useNavStore((s) => s.openPlayer);
+  if (!report) return null;
+  const club = game.clubs[report.clubId]!;
+  return (
+    <div className="card scout">
+      <p className="muted small">📋 Relatório do adjunto</p>
+      <div className="scout-head">
+        <Emblem club={club} size={32} />
+        <strong className="grow">{club.shortName}</strong>
+        {report.position && <span className="muted small">{report.position}.º</span>}
+      </div>
+      <dl className="scout-grid">
+        <dt>Formação provável</dt>
+        <dd>{report.formation}</dd>
+        <dt>Forma</dt>
+        <dd>
+          {report.form.length === 0
+            ? '—'
+            : report.form.map((l, i) => (
+                <span key={i} className={`result-badge mini ${FORM_CLASS[l]}`}>
+                  {l}
+                </span>
+              ))}
+        </dd>
+        <dt>Golos</dt>
+        <dd>
+          {report.goalsFor} marcados, {report.goalsAgainst} sofridos
+        </dd>
+        {report.danger && (
+          <>
+            <dt>Perigo</dt>
+            <dd>
+              <button className="link" onClick={() => openPlayer(report.danger!.player.id)}>
+                {displayName(report.danger.player)}
+              </button>{' '}
+              <span className="muted small">({report.danger.reason})</span>
+            </dd>
+          </>
+        )}
+      </dl>
+      <p className="small">«{report.advice}»</p>
     </div>
   );
 }

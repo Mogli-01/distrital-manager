@@ -2,7 +2,8 @@
 // (sem Map, Set, classes nem funções) para se gravar e carregar.
 
 import type { Club, Division, Fixture, Player } from '../../data/schemas';
-import type { Tactic } from '../match/types';
+import type { RoleId } from '../match/roles';
+import type { SetPieces, Tactic } from '../match/types';
 
 export interface StoredResult {
   homeGoals: number;
@@ -29,6 +30,62 @@ export type Objective = 'promotion' | 'title' | 'topHalf' | 'survive';
 export interface UserLineup {
   slots: (string | null)[];
   bench: string[];
+  /** Função de cada lugar (null = a habitual da posição). */
+  roles: (RoleId | null)[];
+}
+
+/** Tática guardada pelo jogador (até 3). */
+export interface SavedTactic {
+  name: string;
+  tactic: Tactic;
+  roles: (RoleId | null)[];
+}
+
+export type TrainingFocus = 'physical' | 'technical' | 'tactical' | 'rest';
+export type TrainingIntensity = 'low' | 'normal' | 'high';
+
+export interface Training {
+  focus: TrainingFocus;
+  intensity: TrainingIntensity;
+}
+
+/** Soma das semanas de treino da época (para a evolução no fim da época). */
+export interface TrainingLog {
+  weeks: number;
+  growth: number;
+  physical: number;
+  technical: number;
+  tactical: number;
+}
+
+export type Sender = 'board' | 'player' | 'assistant' | 'league';
+
+/** Pedido de conversa de um jogador; `answer` é a resposta escolhida (0-2). */
+export interface Talk {
+  playerId: string;
+  answer: number | null;
+  reply?: string;
+}
+
+export interface InboxMessage {
+  id: number;
+  /** Data do jogo (AAAA-MM-DD) em que a mensagem chegou. */
+  date: string;
+  from: Sender;
+  title: string;
+  body?: string;
+  read: boolean;
+  talk?: Talk;
+}
+
+/** Dinâmica do balneário do clube do jogador. */
+export interface Dressing {
+  /** Jogos seguidos sem jogar (estando disponível). */
+  benchStreak: Record<string, number>;
+  /** Última jornada em que o jogador pediu conversa (época atual). */
+  lastTalk: Record<string, number>;
+  /** Promessas de minutos: jornada limite. */
+  promises: Record<string, number>;
 }
 
 export interface SeasonState {
@@ -101,11 +158,22 @@ export interface GameState {
   tactics: Record<string, Tactic>;
   /** Onze e suplentes escolhidos pelo jogador (null = automático). */
   userLineup: UserLineup | null;
+  /** Capitão e marcadores de bolas paradas do clube do jogador. */
+  setPieces: SetPieces;
+  savedTactics: SavedTactic[];
+  training: Training;
+  trainingLog: TrainingLog;
+  /** Escalão de juniores do clube do jogador (fora do plantel). */
+  juniors: Record<string, Player>;
+  dressing: Dressing;
+  /** Variação do geral na última época, por jogador. */
+  progress: Record<string, number>;
   season: SeasonState;
   seasonStats: Record<string, PlayerSeasonStats>;
   history: SeasonSummary[];
-  /** Mensagens recentes (subidas, lesões, castigos…), da mais recente para a mais antiga. */
-  news: string[];
+  /** Caixa de mensagens, da mais recente para a mais antiga. */
+  inbox: InboxMessage[];
+  nextMessageId: number;
 }
 
 /** Um jogo pronto a jogar: quem joga e a seed. */

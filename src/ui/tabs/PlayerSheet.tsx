@@ -1,7 +1,7 @@
 import { calculateOverall } from '../../data/schemas';
 import { ATTRIBUTE_GROUPS } from '../../engine/constants';
 import { displayName } from '../../engine/match/engine';
-import { averageRating } from '../../engine/season';
+import { averageRating, MAX_SQUAD, moraleLabel } from '../../engine/season';
 import { useGameStore } from '../../store/useGameStore';
 import { useNavStore } from '../../store/useNavStore';
 import { Bar, Header } from '../components/common';
@@ -11,7 +11,10 @@ import { StatusIcons } from './SquadTab';
 export function PlayerSheet({ playerId }: { playerId: string }) {
   const game = useGameStore((s) => s.game)!;
   const openPlayer = useNavStore((s) => s.openPlayer);
-  const p = game.players[playerId];
+  const promote = useGameStore((s) => s.promote);
+  const release = useGameStore((s) => s.release);
+  const junior = game.juniors[playerId];
+  const p = game.players[playerId] ?? junior;
   if (!p) {
     return (
       <section>
@@ -35,7 +38,7 @@ export function PlayerSheet({ playerId }: { playerId: string }) {
             <span className="muted">{p.number}</span> {displayName(p)}
           </>
         }
-        subtitle={`${POSITION_NAMES[p.position]} · ${club?.shortName ?? ''}`}
+        subtitle={`${POSITION_NAMES[p.position]} · ${club?.shortName ?? ''}${junior ? ' (juniores)' : ''}`}
         onBack={() => openPlayer(null)}
         right={
           <span className="badge big" title="Geral (estimado)">
@@ -50,6 +53,27 @@ export function PlayerSheet({ playerId }: { playerId: string }) {
           {status.injury > 0 && `Lesionado durante mais ${status.injury} jornada(s). `}
           {status.suspension > 0 && `Castigado por ${status.suspension} jogo(s).`}
         </p>
+      )}
+
+      {junior && (
+        <div className="actions">
+          <button
+            className="btn primary"
+            disabled={Object.values(game.players).filter((x) => x.clubId === game.userClubId).length >= MAX_SQUAD}
+            onClick={() => void promote(p.id)}
+          >
+            Subir ao plantel
+          </button>
+          <button
+            className="btn ghost"
+            onClick={() => {
+              void release(p.id);
+              openPlayer(null);
+            }}
+          >
+            Dispensar
+          </button>
+        </div>
       )}
 
       <dl className="info">
@@ -71,8 +95,17 @@ export function PlayerSheet({ playerId }: { playerId: string }) {
         </dd>
         <dt>Moral</dt>
         <dd className="meter">
-          <Bar value={p.morale} max={100} tone="auto" /> {p.morale}
+          <Bar value={p.morale} max={100} tone="auto" /> {moraleLabel(p.morale)}
         </dd>
+        {game.progress[p.id] !== undefined && game.progress[p.id] !== 0 && (
+          <>
+            <dt>Última época</dt>
+            <dd className={game.progress[p.id]! > 0 ? 'r-good' : 'r-bad'}>
+              {game.progress[p.id]! > 0 ? '+' : ''}
+              {game.progress[p.id]} no geral
+            </dd>
+          </>
+        )}
         <dt>Potencial</dt>
         <dd>{p.potential} (estimado)</dd>
         <dt>Contrato</dt>

@@ -1,5 +1,6 @@
 import type { Player } from '../../data/schemas';
 import type { Position } from '../constants';
+import type { RoleId } from './roles';
 
 export type Side = 'home' | 'away';
 
@@ -22,6 +23,8 @@ export interface Tactic {
 export interface LineupSlot {
   player: Player;
   slot: Position;
+  /** Função no lugar (por defeito, a habitual da posição). */
+  role?: RoleId;
 }
 
 export interface TeamInput {
@@ -34,6 +37,15 @@ export interface TeamInput {
   tactic: Tactic;
   /** O motor faz substituições sozinho (equipas da IA). Por defeito: true. */
   autoSubs?: boolean;
+  /** Capitão e marcadores de bolas paradas (ids). Vazio = o motor escolhe o melhor em campo. */
+  setPieces?: SetPieces;
+}
+
+export interface SetPieces {
+  captain?: string | null;
+  penalties?: string | null;
+  corners?: string | null;
+  freeKicks?: string | null;
 }
 
 export interface MatchInput {

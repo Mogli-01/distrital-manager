@@ -176,7 +176,7 @@ describe('época', () => {
     expect(state.season.competitions).toHaveLength(2);
     const mine = state.season.competitions.find((c) => c.divisionId === div.id)!;
     expect(mine.clubIds).toHaveLength(16);
-    expect(state.news.some((n) => /SUBIDA/.test(n))).toBe(true);
+    expect(state.inbox.some((m) => /SUBIDA/.test(m.title))).toBe(true);
   });
 
   it('se o clube do jogador desce, cria a divisão abaixo e continua a jogar', () => {

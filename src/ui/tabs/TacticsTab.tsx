@@ -3,10 +3,14 @@ import { calculateOverall, type Player } from '../../data/schemas';
 import { POSITIONS, type Position } from '../../engine/constants';
 import { displayName } from '../../engine/match/engine';
 import { familiarity } from '../../engine/match/lineup';
-import { DEFAULT_TACTIC } from '../../engine/match/tactics';
-import type { Formation } from '../../engine/match/types';
+import { ROLES, ROLES_BY_POSITION, defaultRole } from '../../engine/match/roles';
+import { DEFAULT_TACTIC, MENTALITY_LABELS } from '../../engine/match/tactics';
+import type { Formation, SetPieces } from '../../engine/match/types';
+import type { RoleId } from '../../engine/match/roles';
 import {
+  assistantLineup,
   BENCH_SIZE,
+  MAX_SAVED_TACTICS,
   clubPlayers,
   isAvailable,
   removeFromBench,
@@ -43,6 +47,7 @@ export function TacticsTab() {
   const setUserLineup = useGameStore((s) => s.setUserLineup);
   const setUserTactic = useGameStore((s) => s.setUserTactic);
   const [selected, setSelected] = useState<LineupRef | null>(null);
+  const setRole = useGameStore((s) => s.setRole);
 
   const tactic = game.tactics[game.userClubId] ?? DEFAULT_TACTIC;
   const sheet = useMemo(() => teamSheet(game, game.userClubId), [game]);
@@ -75,21 +80,36 @@ export function TacticsTab() {
           : 'Toca num jogador e depois noutro para os trocar.'}
       </p>
 
+      {selected?.kind === 'slot' && sheet.lineup[selected.index] && (
+        <RolePicker
+          slot={sheet.lineup[selected.index]!.slot}
+          role={sheet.lineup[selected.index]!.role ?? defaultRole(sheet.lineup[selected.index]!.slot)}
+          onPick={(role) => {
+            void setRole(selected.index, role);
+            setSelected(null);
+          }}
+        />
+      )}
+
       <div className="pitch" role="group" aria-label="Onze inicial">
         <div className="pitch-lines" aria-hidden />
         {sheet.lineup.map((l, i) => {
           const [x, y] = COORDS[sheet.formation][i]!;
           const ref: LineupRef = { kind: 'slot', index: i };
           const fam = familiarity(l.player, l.slot as Position);
+          const custom = l.role && l.role !== defaultRole(l.slot);
           return (
             <button
               key={`${i}-${l.player.id}`}
               className={`pitch-slot ${sameRef(selected, ref) ? 'selected' : ''} ${fam < 0.9 ? 'off' : fam < 1 ? 'near' : ''}`}
               style={{ left: `${x}%`, top: `${y}%` }}
               onClick={() => tap(ref)}
-              aria-label={`${l.slot}: ${displayName(l.player)}`}
+              aria-label={`${l.slot}${l.role ? ` (${ROLES[l.role].name})` : ''}: ${displayName(l.player)}`}
             >
-              <span className="slot-pos">{l.slot}</span>
+              <span className="slot-pos">
+                {l.slot}
+                {custom && <span className="role-dot" aria-hidden />}
+              </span>
               <span className="slot-shirt">{l.player.number}</span>
               <span className="slot-name">{surname(l.player)}</span>
             </button>
@@ -97,8 +117,11 @@ export function TacticsTab() {
         })}
       </div>
       <p className="muted small legend">
-        <span className="dot near" /> fora da posição natural · <span className="dot off" /> muito fora de posição
+        <span className="dot near" /> fora da posição natural · <span className="dot off" /> muito fora de posição ·{' '}
+        <span className="role-dot inline" /> função especial. Toca num lugar para mudar a função.
       </p>
+
+      <AssistantCard />
 
       <div className="row-actions">
         <h2>
@@ -164,6 +187,9 @@ export function TacticsTab() {
       <div className="card">
         <TacticOptions tactic={tactic} onChange={(t) => void setUserTactic(t)} />
       </div>
+
+      <SetPiecesCard />
+      <SavedTactics />
     </section>
   );
 
@@ -183,4 +209,150 @@ export function TacticsTab() {
       </button>
     );
   }
+}
+
+function RolePicker({ slot, role, onPick }: { slot: Position; role: RoleId; onPick: (r: RoleId) => void }) {
+  const options = ROLES_BY_POSITION[slot];
+  if (options.length < 2) return null;
+  return (
+    <div className="card role-picker">
+      <p className="muted small">Função no lugar {slot}</p>
+      <div className="role-options">
+        {options.map((r) => (
+          <button key={r} className={r === role ? 'role-option active' : 'role-option'} onClick={() => onPick(r)}>
+            <strong>{ROLES[r].name}</strong>
+            <span className="muted small">{ROLES[r].description}</span>
+          </button>
+        ))}
+      </div>
+    </div>
+  );
+}
+
+/** Sugestão de onze do adjunto: mostra quem mudaria e aplica com um toque. */
+function AssistantCard() {
+  const game = useGameStore((s) => s.game)!;
+  const setUserLineup = useGameStore((s) => s.setUserLineup);
+  const suggestion = useMemo(() => assistantLineup(game), [game]);
+  const current = useMemo(() => teamSheet(game, game.userClubId), [game]);
+  const now = new Set(current.lineup.map((l) => l.player.id));
+  const wanted = suggestion.slots.filter((id): id is string => !!id);
+  const ins = wanted.filter((id) => !now.has(id)).map((id) => game.players[id]!);
+  const outs = current.lineup.map((l) => l.player).filter((p) => !wanted.includes(p.id));
+  const tired = current.lineup.filter((l) => l.player.fitness < 70).map((l) => l.player);
+  return (
+    <div className="card">
+      <p className="muted small">📋 Sugestão do adjunto</p>
+      {ins.length === 0 ? (
+        <p className="small">O adjunto concorda com o teu onze.</p>
+      ) : (
+        <>
+          <p className="small">
+            Entravam: {ins.map((p) => displayName(p)).join(', ')}. Saíam: {outs.map((p) => displayName(p)).join(', ')}.
+          </p>
+          <button className="btn secondary wide" onClick={() => void setUserLineup(suggestion)}>
+            Usar o onze do adjunto
+          </button>
+        </>
+      )}
+      {tired.length > 0 && (
+        <p className="muted small">Cansados (condição abaixo de 70%): {tired.map((p) => displayName(p)).join(', ')}.</p>
+      )}
+    </div>
+  );
+}
+
+const SET_PIECES: { key: keyof SetPieces; label: string }[] = [
+  { key: 'captain', label: 'Capitão' },
+  { key: 'penalties', label: 'Penáltis' },
+  { key: 'corners', label: 'Cantos' },
+  { key: 'freeKicks', label: 'Livres diretos' },
+];
+
+function SetPiecesCard() {
+  const game = useGameStore((s) => s.game)!;
+  const setSetPieces = useGameStore((s) => s.setSetPieces);
+  const players = useMemo(
+    () =>
+      clubPlayers(game, game.userClubId).sort(
+        (a, b) => POSITIONS.indexOf(a.position) - POSITIONS.indexOf(b.position) || calculateOverall(b) - calculateOverall(a),
+      ),
+    [game],
+  );
+  return (
+    <>
+      <h2>Capitão e bolas paradas</h2>
+      <div className="card form-grid">
+        {SET_PIECES.map(({ key, label }) => (
+          <label key={key} className="field-row">
+            <span>{label}</span>
+            <select
+              className="select"
+              value={game.setPieces[key] ?? ''}
+              onChange={(e) => void setSetPieces({ ...game.setPieces, [key]: e.target.value || null })}
+            >
+              <option value="">Automático</option>
+              {players.map((p) => (
+                <option key={p.id} value={p.id}>
+                  {p.position} · {displayName(p)}
+                </option>
+              ))}
+            </select>
+          </label>
+        ))}
+        <p className="muted small">
+          Se o escolhido não estiver em campo, a tarefa passa para o melhor jogador em campo. Um capitão com boas
+          decisões e compostura ajuda um pouco a equipa.
+        </p>
+      </div>
+    </>
+  );
+}
+
+function SavedTactics() {
+  const game = useGameStore((s) => s.game)!;
+  const saveTactic = useGameStore((s) => s.saveTactic);
+  const applySaved = useGameStore((s) => s.applySavedTactic);
+  const deleteSavedTactic = useGameStore((s) => s.deleteSavedTactic);
+  const tactic = game.tactics[game.userClubId] ?? DEFAULT_TACTIC;
+  const autoName = `${tactic.formation} ${MENTALITY_LABELS[tactic.mentality].toLowerCase()}`;
+  const slots = Array.from({ length: MAX_SAVED_TACTICS }, (_, i) => game.savedTactics[i] ?? null);
+  const firstEmpty = slots.findIndex((s) => !s);
+  return (
+    <>
+      <h2>Táticas guardadas</h2>
+      <ul className="list">
+        {slots.map((saved, i) =>
+          saved ? (
+            <li key={i} className="saved-tactic">
+              <span className="row-main">
+                <span className="row-title">{saved.name}</span>
+                <span className="muted small">
+                  {saved.tactic.formation} · {MENTALITY_LABELS[saved.tactic.mentality]}
+                </span>
+              </span>
+              <button className="btn secondary" onClick={() => void applySaved(i)}>
+                Usar
+              </button>
+              <button className="btn ghost" onClick={() => void saveTactic(i, autoName)} aria-label={`Substituir ${saved.name} pela tática atual`}>
+                ↻
+              </button>
+              <button className="btn ghost" onClick={() => void deleteSavedTactic(i)} aria-label={`Apagar ${saved.name}`}>
+                ✕
+              </button>
+            </li>
+          ) : (
+            i === firstEmpty && (
+              <li key={i}>
+                <button className="row empty-slot" onClick={() => void saveTactic(i, autoName)}>
+                  + Guardar a tática atual ({autoName})
+                </button>
+              </li>
+            )
+          ),
+        )}
+      </ul>
+      <p className="muted small">Guarda a formação, as instruções e as funções. Até {MAX_SAVED_TACTICS} táticas.</p>
+    </>
+  );
 }

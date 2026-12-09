@@ -15,3 +15,4 @@ export {
   type MatchState,
   type LiveTeamView,
 } from './engine';
+export { ROLES, ROLE_IDS, ROLES_BY_POSITION, defaultRole, validRole, type RoleId, type RoleDef } from './roles';
