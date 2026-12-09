@@ -1,18 +1,31 @@
 import { useEffect } from 'react';
-import { useGameStore } from '../store/useGameStore';
-import { useWorldStore } from '../store/useWorldStore';
-import { ClubListScreen } from './screens/ClubListScreen';
-import { SeasonScreen } from './screens/SeasonScreen';
-import { SquadScreen } from './screens/SquadScreen';
+import { useNavStore } from '../store/useNavStore';
+import { AboutScreen } from './screens/AboutScreen';
+import { GameScreen } from './screens/GameScreen';
+import { LoadScreen } from './screens/LoadScreen';
+import { NewGameScreen } from './screens/NewGameScreen';
+import { SettingsScreen } from './screens/SettingsScreen';
+import { StartScreen } from './screens/StartScreen';
 
 export function App() {
-  const selectedClubId = useWorldStore((s) => s.selectedClubId);
-  const hasGame = useGameStore((s) => s.game !== null);
+  const screen = useNavStore((s) => s.screen);
 
   useEffect(() => {
     window.scrollTo(0, 0);
-  }, [selectedClubId, hasGame]);
+  }, [screen]);
 
-  if (hasGame) return <SeasonScreen />;
-  return selectedClubId ? <SquadScreen clubId={selectedClubId} /> : <ClubListScreen />;
+  switch (screen) {
+    case 'newGame':
+      return <NewGameScreen />;
+    case 'load':
+      return <LoadScreen />;
+    case 'settings':
+      return <SettingsScreen />;
+    case 'about':
+      return <AboutScreen />;
+    case 'game':
+      return <GameScreen />;
+    default:
+      return <StartScreen />;
+  }
 }

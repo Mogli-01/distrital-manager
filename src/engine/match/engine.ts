@@ -95,7 +95,31 @@ export interface MatchState {
   /** Quem entrou em campo (para dar nota). */
   readonly appeared: Map<string, Side>;
   readonly players: Map<string, Player>;
+  /** Condição física de quem já saiu de campo, no momento em que saiu. */
+  readonly exitFitness: Map<string, number>;
   finished: boolean;
+}
+
+/** Vista de uma equipa durante o jogo (para o ecrã ao vivo). */
+export interface LiveTeamView {
+  name: string;
+  onPitch: { player: Player; slot: Position; fitness: number; yellows: number }[];
+  bench: Player[];
+  subsUsed: number;
+  tactic: Tactic;
+  goals: number;
+}
+
+export function liveTeam(s: MatchState, side: Side): LiveTeamView {
+  const t = s.teams[side];
+  return {
+    name: t.name,
+    onPitch: t.onPitch.map((op) => ({ player: op.player, slot: op.slot, fitness: op.fitness, yellows: op.yellows })),
+    bench: t.bench.filter((p) => !t.out.has(p.id)),
+    subsUsed: t.subsUsed,
+    tactic: { ...t.tactic },
+    goals: t.stats.goals,
+  };
 }
 
 /** Unidades de ataque e defesa de um 4-4-2 (ver SECTOR_SHARE), para normalizar. */
@@ -129,6 +153,7 @@ export function createMatch(input: MatchInput, seed: number): MatchState {
     ratingDelta: new Map(),
     appeared: new Map(),
     players: new Map(),
+    exitFitness: new Map(),
     finished: false,
   };
   for (const side of ['home', 'away'] as const) {
@@ -278,6 +303,7 @@ function bestBenchFor(team: TeamState, slot: Position): Player | undefined {
 
 function substitute(s: MatchState, team: TeamState, outOp: OnPitch, inPlayer: Player): void {
   const idx = team.onPitch.indexOf(outOp);
+  s.exitFitness.set(outOp.player.id, outOp.fitness);
   team.onPitch[idx] = enter(team, s, inPlayer, outOp.slot);
   team.bench = team.bench.filter((p) => p.id !== inPlayer.id);
   team.out.add(outOp.player.id);
@@ -287,6 +313,7 @@ function substitute(s: MatchState, team: TeamState, outOp: OnPitch, inPlayer: Pl
 
 /** Tira um jogador de campo (expulsão ou lesão sem substituição). */
 function removeFromPitch(s: MatchState, team: TeamState, op: OnPitch): void {
+  s.exitFitness.set(op.player.id, op.fitness);
   team.onPitch = team.onPitch.filter((x) => x !== op);
   team.out.add(op.player.id);
   if (op.slot === 'GR' && team.onPitch.length > 0) {
@@ -569,6 +596,10 @@ export function finishMatch(s: MatchState): MatchOutput {
     ratings[id] = Math.round(clamp(r, 1, 10) * 10) / 10;
   }
 
+  const fitness: Record<string, number> = {};
+  for (const id of s.appeared.keys()) fitness[id] = Math.round(s.exitFitness.get(id) ?? 100);
+  for (const op of [...home.onPitch, ...away.onPitch]) fitness[op.player.id] = Math.round(op.fitness);
+
   return {
     homeGoals: home.stats.goals,
     awayGoals: away.stats.goals,
@@ -578,6 +609,7 @@ export function finishMatch(s: MatchState): MatchOutput {
       away: { ...away.stats, possession: 100 - homePoss },
     },
     ratings,
+    fitness,
   };
 }
 

@@ -2,13 +2,18 @@
 
 import { create } from 'zustand';
 import {
+  lineupForFormation,
   newGame,
   playRound,
   startNextSeason,
+  userFixture,
+  type FixtureSetup,
   type GameState,
   type PlayedMatch,
   type SeasonSummary,
+  type UserLineup,
 } from '../engine/season';
+import type { MatchOutput, Tactic } from '../engine/match/types';
 import { useWorldStore } from './useWorldStore';
 import {
   deleteSlot,
@@ -29,6 +34,17 @@ interface GameStore {
   lastMatch: PlayedMatch | null;
   lastSummary: SeasonSummary | null;
   error: string | null;
+  /** A simular uma jornada (os botões ficam desligados). */
+  busy: boolean;
+  /** Jogo do clube do jogador a decorrer no ecrã ao vivo. */
+  live: FixtureSetup | null;
+  startLive: () => void;
+  /** Fim do jogo ao vivo: joga a jornada com este resultado. */
+  finishLive: (output: MatchOutput) => Promise<void>;
+  setUserLineup: (lineup: UserLineup | null) => Promise<void>;
+  setUserTactic: (tactic: Tactic) => Promise<void>;
+  /** Continua a gravação mais recente. */
+  continueLatest: () => Promise<void>;
   /** Nome do treinador escrito no ecrã inicial, para o próximo jogo novo. */
   managerDraft: string;
   /** Resumo das 3 ranhuras (null enquanto não forem lidas). */
@@ -39,7 +55,7 @@ interface GameStore {
   freeSlot: () => Slot | null;
   setManagerDraft: (name: string) => void;
   startNewGame: (clubId: string, managerName: string, slot: Slot) => Promise<void>;
-  playNextRound: () => Promise<void>;
+  playNextRound: (userOutput?: MatchOutput) => Promise<void>;
   nextSeason: () => Promise<void>;
   saveNow: (slot?: Slot) => Promise<void>;
   load: (slot: Slot) => Promise<void>;
@@ -50,6 +66,8 @@ interface GameStore {
 }
 
 const message = (e: unknown) => (e instanceof Error ? e.message : String(e));
+/** Deixa o browser desenhar antes de trabalho pesado (o ecrã nunca congela sem aviso). */
+const yieldToBrowser = () => new Promise<void>((r) => setTimeout(r, 0));
 
 export const useGameStore = create<GameStore>((set, get) => {
   /** Aplica uma alteração a uma cópia do jogo e grava automaticamente. */
@@ -72,6 +90,8 @@ export const useGameStore = create<GameStore>((set, get) => {
     lastMatch: null,
     lastSummary: null,
     error: null,
+    busy: false,
+    live: null,
     managerDraft: '',
     slots: null,
     refreshSlots: async () => {
@@ -99,16 +119,61 @@ export const useGameStore = create<GameStore>((set, get) => {
       await get().refreshSlots();
     },
 
-    playNextRound: () =>
-      update((g) => {
-        const played = playRound(g);
+    playNextRound: async (userOutput) => {
+      if (get().busy) return;
+      set({ busy: true });
+      await yieldToBrowser();
+      await update((g) => {
+        const played = playRound(g, userOutput);
         const mine = played.find(
           (m) => m.setup.fixture.homeClubId === g.userClubId || m.setup.fixture.awayClubId === g.userClubId,
         );
-        return { lastMatch: mine ?? null };
+        return { lastMatch: mine ?? null, lastSummary: null };
+      });
+      set({ busy: false });
+    },
+
+    nextSeason: async () => {
+      if (get().busy) return;
+      set({ busy: true });
+      await yieldToBrowser();
+      await update((g) => ({ lastSummary: startNextSeason(g), lastMatch: null }));
+      set({ busy: false });
+    },
+
+    startLive: () => {
+      const g = get().game;
+      const setup = g ? userFixture(g) : undefined;
+      if (setup) set({ live: setup });
+    },
+
+    finishLive: async (output) => {
+      set({ live: null });
+      await get().playNextRound(output);
+    },
+
+    setUserLineup: (lineup) =>
+      update((g) => {
+        g.userLineup = lineup;
       }),
 
-    nextSeason: () => update((g) => ({ lastSummary: startNextSeason(g), lastMatch: null })),
+    setUserTactic: (tactic) =>
+      update((g) => {
+        const current = g.tactics[g.userClubId];
+        if (current?.formation !== tactic.formation && g.userLineup) {
+          g.userLineup = lineupForFormation(g, tactic.formation);
+        }
+        g.tactics[g.userClubId] = { ...tactic };
+      }),
+
+    continueLatest: async () => {
+      await get().refreshSlots();
+      const slots = get().slots;
+      const latest = Object.values(slots ?? {})
+        .filter((m): m is SlotMeta => !!m)
+        .sort((a, b) => b.savedAt.localeCompare(a.savedAt))[0];
+      if (latest) await get().load(latest.slot);
+    },
 
     saveNow: async (slot) => {
       const g = get().game;
@@ -144,7 +209,7 @@ export const useGameStore = create<GameStore>((set, get) => {
     },
 
     quit: () => {
-      set({ game: null, lastMatch: null, lastSummary: null });
+      set({ game: null, lastMatch: null, lastSummary: null, live: null });
       void get().refreshSlots();
     },
     clearError: () => set({ error: null }),

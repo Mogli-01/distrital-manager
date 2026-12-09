@@ -18,8 +18,20 @@ export {
   seasonLabel,
   DEFAULT_RELEGATION,
   YELLOWS_FOR_BAN,
+  WEEKLY_RECOVERY,
   type NewGameWorld,
   type PlayedMatch,
 } from './game';
 export { leaders, averageRating, type PlayerStatLine } from './stats';
 export { SAVE_VERSION, MIGRATIONS, migrateSave, serializeGame, SaveError, type Migration } from './save';
+export { OBJECTIVE_LABELS, objectiveFor, objectiveMet } from './objectives';
+export {
+  teamSheet,
+  currentUserLineup,
+  swapInLineup,
+  removeFromBench,
+  lineupForFormation,
+  BENCH_SIZE,
+  type TeamSheet,
+  type LineupRef,
+} from './lineupEdit';
