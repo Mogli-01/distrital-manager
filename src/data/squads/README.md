@@ -1,0 +1,46 @@
+# Plantéis reais
+
+Um ficheiro por clube: `src/data/squads/<clubId>.json`.
+Os clubes sem ficheiro começam com um plantel gerado (22 jogadores).
+
+## Formato
+
+Uma lista de jogadores, só com estes campos:
+
+```json
+[
+  { "name": "Nome Apelido", "number": 1, "position": "GR", "age": 27, "nationality": "Portugal" },
+  { "name": "Outro Nome", "number": 9, "position": "PL", "age": 22 }
+]
+```
+
+- `name`: nome do jogador.
+- `number`: número da camisola (1 a 99, sem repetir no mesmo clube).
+- `position`: uma de `GR`, `DC`, `DE`, `DD`, `MDC`, `MC`, `ME`, `MD`, `MO`, `EE`, `ED`, `PL`.
+- `age`: idade (15 a 45).
+- `nationality`: opcional; se faltar, fica `Portugal`.
+
+Os atributos não se escrevem aqui: o jogo estima-os a partir da posição, da idade,
+do nível da divisão e da reputação do clube. São sempre estimativas, não dados reais.
+Se o ficheiro tiver erros, o jogo avisa e usa um plantel gerado.
+
+## Nomes dos ficheiros (clubId)
+
+| clubId | Clube |
+|---|---|
+| `grandolense` | CR O Grandolense |
+| `montijo` | CO Montijo |
+| `barreirense` | FC Barreirense |
+| `alfarim` | GD Alfarim |
+| `sesimbra` | GD Sesimbra |
+| `seixal-1925` | Seixal Clube 1925 |
+| `moitense` | UF Moitense |
+| `palmelense` | Palmelense FC |
+| `cova-da-piedade` | CD Cova da Piedade |
+| `lagamecas` | GD Lagameças |
+| `uniao-santiago` | União SC (Santiago do Cacém) |
+| `charneca-caparica` | Charneca de Caparica FC |
+| `amora-b` | Amora FC B |
+| `vasco-da-gama-sines` | Vasco da Gama AC (Sines) |
+| `comercio-industria` | UF Comércio e Indústria |
+| `pescadores-costa-caparica` | GD Pescadores da Costa de Caparica |
