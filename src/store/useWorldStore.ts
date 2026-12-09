@@ -1,5 +1,6 @@
 import { create } from 'zustand';
-import { loadWorld, type World } from '../data/loader';
+import { loadBundledWorld } from '../data/bundled';
+import type { World } from '../data/loader';
 
 interface WorldState {
   world: World;
@@ -8,7 +9,7 @@ interface WorldState {
 }
 
 export const useWorldStore = create<WorldState>((set) => ({
-  world: loadWorld(),
+  world: loadBundledWorld(),
   selectedClubId: null,
   selectClub: (clubId) => set({ selectedClubId: clubId }),
 }));

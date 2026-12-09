@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { buildRealSquad, generateSquad } from '../engine/playerGenerator';
 import leagueJson from './leagues/af-setubal-1div-2026-27.json';
+import { loadBundledWorld } from './bundled';
 import { loadWorld } from './loader';
 import { calculateOverall, LeagueFileSchema, PlayerSchema, SquadFileSchema } from './schemas';
 
@@ -19,7 +20,7 @@ describe('liga AF Setúbal 2026/27', () => {
   });
 
   it('todos os jogadores carregados passam no schema', () => {
-    const world = loadWorld();
+    const world = loadBundledWorld();
     expect(Object.keys(world.playersByClub)).toHaveLength(16);
     for (const players of Object.values(world.playersByClub)) {
       for (const p of players) {
@@ -30,7 +31,7 @@ describe('liga AF Setúbal 2026/27', () => {
   });
 
   it('carregar duas vezes dá o mesmo mundo', () => {
-    expect(loadWorld()).toEqual(loadWorld());
+    expect(loadBundledWorld()).toEqual(loadBundledWorld());
   });
 });
 
