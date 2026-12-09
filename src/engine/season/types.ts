@@ -19,6 +19,18 @@ export interface CompetitionState {
   teamOfRound: Record<string, string[]>;
 }
 
+/** Objetivo da direção para a época. */
+export type Objective = 'promotion' | 'title' | 'topHalf' | 'survive';
+
+/**
+ * Onze escolhido pelo jogador: `slots[i]` é o jogador no lugar i da formação
+ * (FORMATION_SLOTS[formação][i]); null = o jogo escolhe. `bench` até 7.
+ */
+export interface UserLineup {
+  slots: (string | null)[];
+  bench: string[];
+}
+
 export interface SeasonState {
   /** Ano de início (2026 = época 2026/27). */
   year: number;
@@ -27,6 +39,7 @@ export interface SeasonState {
   /** Próxima jornada a jogar (1 = primeira). */
   nextRound: number;
   finished: boolean;
+  objective: Objective;
 }
 
 export interface PlayerStatus {
@@ -72,7 +85,7 @@ export interface SeasonSummary {
   year: number;
   divisions: DivisionSummary[];
   topScorers: { playerId: string; name: string; clubName: string; goals: number }[];
-  user: { clubId: string; divisionName: string; position: number };
+  user: { clubId: string; divisionName: string; position: number; objective?: Objective; objectiveMet?: boolean };
 }
 
 export interface GameState {
@@ -86,6 +99,8 @@ export interface GameState {
   players: Record<string, Player>;
   status: Record<string, PlayerStatus>;
   tactics: Record<string, Tactic>;
+  /** Onze e suplentes escolhidos pelo jogador (null = automático). */
+  userLineup: UserLineup | null;
   season: SeasonState;
   seasonStats: Record<string, PlayerSeasonStats>;
   history: SeasonSummary[];

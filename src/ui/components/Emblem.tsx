@@ -40,13 +40,19 @@ function GeneratedEmblem({ club, size }: { club: Club; size: number }) {
   );
 }
 
+/**
+ * Qual dos ficheiros candidatos funcionou para cada clube (ou que nenhum existe),
+ * para não voltar a pedir imagens que dão erro sempre que o emblema aparece.
+ */
+const resolved = new Map<string, number>();
+
 /** Emblema real de public/emblems/ (.png, depois .svg); se não existir, emblema gerado. */
 export function Emblem({ club, size = 40 }: { club: Club; size?: number }) {
   const base = import.meta.env.BASE_URL;
   const candidates = club.emblem
     ? [`${base}${club.emblem.replace(/^\//, '')}`]
     : [`${base}emblems/${club.id}.png`, `${base}emblems/${club.id}.svg`];
-  const [attempt, setAttempt] = useState(0);
+  const [attempt, setAttempt] = useState(() => resolved.get(club.id) ?? 0);
 
   if (attempt >= candidates.length) return <GeneratedEmblem club={club} size={size} />;
 
@@ -57,8 +63,12 @@ export function Emblem({ club, size = 40 }: { club: Club; size?: number }) {
       width={size}
       height={size}
       alt={`Emblema do ${club.name}`}
-      style={{ objectFit: 'contain' }}
-      onError={() => setAttempt((a) => a + 1)}
+      style={{ objectFit: 'contain', flexShrink: 0 }}
+      onLoad={() => resolved.set(club.id, attempt)}
+      onError={() => {
+        resolved.set(club.id, attempt + 1);
+        setAttempt(attempt + 1);
+      }}
     />
   );
 }

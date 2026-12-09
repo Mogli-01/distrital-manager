@@ -122,7 +122,7 @@ describe('época', () => {
     const setup = userFixture(state)!;
     expect(setup).toBeDefined();
     const homeIsUser = setup.fixture.homeClubId === state.userClubId;
-    const fake = { homeGoals: homeIsUser ? 7 : 0, awayGoals: homeIsUser ? 0 : 7, events: [], stats: {} as never, ratings: {} };
+    const fake = { homeGoals: homeIsUser ? 7 : 0, awayGoals: homeIsUser ? 0 : 7, events: [], stats: {} as never, ratings: {}, fitness: {} };
     playRound(state, fake);
     expect(state.season.competitions[0]!.results[setup.fixture.id]).toEqual({ homeGoals: fake.homeGoals, awayGoals: fake.awayGoals });
   });

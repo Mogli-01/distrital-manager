@@ -92,6 +92,8 @@ export interface MatchOutput {
   stats: Record<Side, TeamStats>;
   /** Nota de 1 a 10 de cada jogador que entrou em campo. */
   ratings: Record<string, number>;
+  /** Condição física (0-100) no fim do jogo de cada jogador que entrou em campo. */
+  fitness: Record<string, number>;
 }
 
 export type Intervention =

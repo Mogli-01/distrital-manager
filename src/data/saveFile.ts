@@ -17,6 +17,7 @@ const TacticSchema = z.object({
 });
 
 const int = z.number().int();
+const ObjectiveSchema = z.enum(['promotion', 'title', 'topHalf', 'survive']);
 const nonNeg = int.nonnegative();
 
 const TableEntrySchema = z.object({
@@ -35,6 +36,7 @@ export const GameStateSchema = z.object({
   players: z.record(z.string(), PlayerSchema),
   status: z.record(z.string(), z.object({ injury: nonNeg, suspension: nonNeg, yellows: nonNeg })),
   tactics: z.record(z.string(), TacticSchema),
+  userLineup: z.object({ slots: z.array(z.string().nullable()).length(11), bench: z.array(z.string()).max(7) }).nullable(),
   season: z.object({
     year: int,
     seed: nonNeg,
@@ -49,6 +51,7 @@ export const GameStateSchema = z.object({
     ),
     nextRound: int.min(1),
     finished: z.boolean(),
+    objective: ObjectiveSchema,
   }),
   seasonStats: z.record(
     z.string(),
@@ -64,7 +67,13 @@ export const GameStateSchema = z.object({
         }),
       ),
       topScorers: z.array(z.object({ playerId: z.string(), name: z.string(), clubName: z.string(), goals: nonNeg })),
-      user: z.object({ clubId: z.string(), divisionName: z.string(), position: int }),
+      user: z.object({
+        clubId: z.string(),
+        divisionName: z.string(),
+        position: int,
+        objective: ObjectiveSchema.optional(),
+        objectiveMet: z.boolean().optional(),
+      }),
     }),
   ),
   news: z.array(z.string()),

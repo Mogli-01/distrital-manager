@@ -4,13 +4,20 @@
 
 import type { GameState } from './types';
 
-export const SAVE_VERSION = 1;
+export const SAVE_VERSION = 2;
 
 type RawSave = Record<string, unknown> & { version?: unknown };
 export type Migration = (save: RawSave) => RawSave;
 
 /** MIGRATIONS[n] converte uma gravação da versão n para a versão n + 1. */
-export const MIGRATIONS: Record<number, Migration> = {};
+export const MIGRATIONS: Record<number, Migration> = {
+  // v1 -> v2 (Parte 4): onze escolhido pelo jogador e objetivo da direção.
+  1: (save) => ({
+    ...save,
+    userLineup: null,
+    season: { objective: 'topHalf', ...(save.season as Record<string, unknown>) },
+  }),
+};
 
 export class SaveError extends Error {}
 

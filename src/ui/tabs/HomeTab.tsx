@@ -1,0 +1,207 @@
+import { useMemo } from 'react';
+import type { Club } from '../../data/schemas';
+import {
+  competitionOf,
+  OBJECTIVE_LABELS,
+  seasonLabel,
+  standings,
+  teamSheet,
+  userFixture,
+  type GameState,
+} from '../../engine/season';
+import { displayName } from '../../engine/match/engine';
+import { useGameStore } from '../../store/useGameStore';
+import { useNavStore } from '../../store/useNavStore';
+import { useSettingsStore } from '../../store/useSettingsStore';
+import { dateLabel } from '../components/common';
+import { Emblem } from '../components/Emblem';
+
+export function HomeTab() {
+  const game = useGameStore((s) => s.game)!;
+  const busy = useGameStore((s) => s.busy);
+  const playNextRound = useGameStore((s) => s.playNextRound);
+  const nextSeason = useGameStore((s) => s.nextSeason);
+  const startLive = useGameStore((s) => s.startLive);
+  const lastSummary = useGameStore((s) => s.lastSummary);
+  const liveMatches = useSettingsStore((s) => s.liveMatches);
+  const setTab = useNavStore((s) => s.setTab);
+
+  const next = userFixture(game);
+  const table = useMemo(() => standings(game, game.clubs[game.userClubId]!.divisionId), [game]);
+  const position = table.findIndex((r) => r.clubId === game.userClubId) + 1;
+  const replaced = useMemo(() => teamSheet(game, game.userClubId).replaced, [game]);
+
+  const onContinue = () => {
+    if (game.season.finished) return void nextSeason();
+    if (next && liveMatches) return startLive();
+    void playNextRound();
+  };
+
+  const mainLabel = game.season.finished
+    ? `Começar época ${seasonLabel(game.season.year + 1)}`
+    : busy
+      ? 'A jogar a jornada…'
+      : 'Continuar';
+
+  return (
+    <section>
+      {lastSummary && <SeasonEndCard />}
+
+      {game.season.finished ? (
+        <div className="card highlight">
+          <strong>A época acabou!</strong>
+          <p>
+            Terminaste em {position}.º. Objetivo: {OBJECTIVE_LABELS[game.season.objective].toLowerCase()}.
+          </p>
+          <p className="muted small">
+            Na época seguinte aplicam-se as subidas e descidas, os jogadores ficam um ano mais velhos e sobem jovens da
+            formação.
+          </p>
+        </div>
+      ) : next ? (
+        <NextMatchCard game={game} />
+      ) : (
+        <div className="card">
+          <p>A tua equipa folga nesta jornada.</p>
+        </div>
+      )}
+
+      {replaced.length > 0 && !game.season.finished && (
+        <p className="warnings">
+          {replaced.map((id) => displayName(game.players[id]!)).join(', ')}{' '}
+          {replaced.length > 1 ? 'não podem' : 'não pode'} jogar: o adjunto escolhe quem entra.{' '}
+          <button className="link" onClick={() => setTab('tactics')}>
+            Ver táticas
+          </button>
+        </p>
+      )}
+
+      <button className="btn primary big-continue" disabled={busy} onClick={onContinue}>
+        {mainLabel}
+        {!game.season.finished && next && !busy && (
+          <span className="small">{liveMatches ? 'jogo ao vivo' : 'só o resultado'}</span>
+        )}
+      </button>
+      {!game.season.finished && next && (
+        <button
+          className="btn ghost wide"
+          disabled={busy}
+          onClick={() => (liveMatches ? void playNextRound() : startLive())}
+        >
+          {liveMatches ? 'Simular sem ver o jogo' : 'Ver o jogo ao vivo'}
+        </button>
+      )}
+
+      <LastResults game={game} />
+
+      <h2>Notícias</h2>
+      <ul className="news">
+        {game.news.slice(0, 10).map((n, i) => (
+          <li key={i}>{n}</li>
+        ))}
+      </ul>
+    </section>
+  );
+}
+
+function NextMatchCard({ game }: { game: GameState }) {
+  const next = userFixture(game)!;
+  const f = next.fixture;
+  const home = f.homeClubId === game.userClubId;
+  const opponentId = home ? f.awayClubId : f.homeClubId;
+  const table = standings(game, game.clubs[opponentId]!.divisionId);
+  const oppRow = table.find((r) => r.clubId === opponentId);
+  const oppPos = table.findIndex((r) => r.clubId === opponentId) + 1;
+  return (
+    <div className="card">
+      <p className="muted small">
+        Jornada {f.round} · {dateLabel(f.date)} · {home ? 'em casa' : 'fora'}
+      </p>
+      <Fixture game={game} home={f.homeClubId} away={f.awayClubId} />
+      {oppRow && oppRow.played > 0 && (
+        <p className="muted small center">
+          {game.clubs[opponentId]!.shortName}: {oppPos}.º · forma {oppRow.form.join(' ') || '—'}
+        </p>
+      )}
+    </div>
+  );
+}
+
+function SeasonEndCard() {
+  const s = useGameStore((st) => st.lastSummary)!;
+  return (
+    <div className={`card ${s.user.objectiveMet ? 'highlight' : 'bad'}`}>
+      <strong>Época {seasonLabel(s.year)} terminada</strong>
+      <p>
+        {s.user.position}.º na {s.user.divisionName}.{' '}
+        {s.user.objective &&
+          (s.user.objectiveMet ? 'Objetivo da direção cumprido.' : 'Objetivo da direção falhado.')}
+      </p>
+      {s.topScorers[0] && (
+        <p className="muted small">
+          Melhor marcador: {s.topScorers[0].name} ({s.topScorers[0].clubName}), {s.topScorers[0].goals} golos
+        </p>
+      )}
+    </div>
+  );
+}
+
+function LastResults({ game }: { game: GameState }) {
+  const comp = competitionOf(game, game.userClubId);
+  if (!comp) return null;
+  const mine = comp.fixtures
+    .filter((f) => comp.results[f.id] && (f.homeClubId === game.userClubId || f.awayClubId === game.userClubId))
+    .sort((a, b) => b.round - a.round)
+    .slice(0, 5);
+  if (mine.length === 0) return null;
+  return (
+    <>
+      <h2>Últimos resultados</h2>
+      <ul className="list">
+        {mine.map((f) => {
+          const r = comp.results[f.id]!;
+          const home = f.homeClubId === game.userClubId;
+          const gf = home ? r.homeGoals : r.awayGoals;
+          const ga = home ? r.awayGoals : r.homeGoals;
+          const res = gf > ga ? 'V' : gf === ga ? 'E' : 'D';
+          const opp = game.clubs[home ? f.awayClubId : f.homeClubId];
+          return (
+            <li key={f.id} className="row static">
+              <span className={`result-badge f-${res}`}>{res}</span>
+              {opp && <Emblem club={opp} size={28} />}
+              <span className="row-main">
+                <span className="row-title">
+                  {home ? 'vs' : '@'} {opp?.shortName}
+                </span>
+                <span className="muted small">Jornada {f.round}</span>
+              </span>
+              <strong>
+                {r.homeGoals} – {r.awayGoals}
+              </strong>
+            </li>
+          );
+        })}
+      </ul>
+    </>
+  );
+}
+
+export function Fixture({ game, home, away, score }: { game: GameState; home: string; away: string; score?: [number, number] }) {
+  return (
+    <div className="fixture">
+      <TeamSide club={game.clubs[home]} />
+      <span className="score">{score ? `${score[0]} – ${score[1]}` : 'vs'}</span>
+      <TeamSide club={game.clubs[away]} />
+    </div>
+  );
+}
+
+function TeamSide({ club }: { club?: Club }) {
+  if (!club) return <span className="team">?</span>;
+  return (
+    <span className="team">
+      <Emblem club={club} size={44} />
+      <span className="small">{club.shortName}</span>
+    </span>
+  );
+}

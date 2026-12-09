@@ -4,12 +4,9 @@ import type { World } from '../data/loader';
 
 interface WorldState {
   world: World;
-  selectedClubId: string | null;
-  selectClub: (clubId: string | null) => void;
 }
 
-export const useWorldStore = create<WorldState>((set) => ({
+/** Dados de partida (liga e plantéis incluídos no jogo), para criar jogos novos. */
+export const useWorldStore = create<WorldState>(() => ({
   world: loadBundledWorld(),
-  selectedClubId: null,
-  selectClub: (clubId) => set({ selectedClubId: clubId }),
 }));

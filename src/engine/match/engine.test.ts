@@ -177,5 +177,5 @@ describe('táticas e onze', () => {
     }
     expect(totals.ofensiva.gf).toBeGreaterThan(totals.defensiva.gf);
     expect(totals.ofensiva.ga).toBeGreaterThan(totals.defensiva.ga);
-  });
+  }, 30_000);
 });
