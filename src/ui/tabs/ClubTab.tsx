@@ -3,7 +3,8 @@ import type { Club } from '../../data/schemas';
 import { OBJECTIVE_LABELS, seasonLabel, standings } from '../../engine/season';
 import { useGameStore } from '../../store/useGameStore';
 import { useNavStore } from '../../store/useNavStore';
-import { money } from '../components/common';
+import { money, Segmented } from '../components/common';
+import { BoardView, FinanceView } from './ClubFinance';
 import { Emblem } from '../components/Emblem';
 
 const EST = ' (estimado)';
@@ -16,6 +17,7 @@ export function ClubTab() {
   const quit = useGameStore((s) => s.quit);
   const go = useNavStore((s) => s.go);
   const [saved, setSaved] = useState(false);
+  const [view, setView] = useState<'club' | 'finance' | 'board'>('club');
 
   const club = game.clubs[game.userClubId]!;
   const division = game.divisions[club.divisionId]!;
@@ -34,6 +36,20 @@ export function ClubTab() {
         </div>
       </div>
 
+      <Segmented
+        label="Clube"
+        value={view}
+        onChange={setView}
+        options={[
+          { value: 'club', label: 'Resumo' },
+          { value: 'finance', label: 'Finanças' },
+          { value: 'board', label: game.board.offers.length > 0 ? 'Direção •' : 'Direção' },
+        ]}
+      />
+      {view === 'finance' && <FinanceView />}
+      {view === 'board' && <BoardView />}
+      {view === 'club' && (
+        <>
       <h2>Objetivo da época</h2>
       <div className="card">
         <strong className="accent">{OBJECTIVE_LABELS[game.season.objective]}</strong>
@@ -56,11 +72,8 @@ export function ClubTab() {
           {club.capacity.toLocaleString('pt-PT')}
           {est('capacity')}
         </dd>
-        <dt>Orçamento</dt>
-        <dd>
-          {money(club.budget)}
-          {est('budget')}
-        </dd>
+        <dt>Saldo</dt>
+        <dd>{money(game.finance.balances[club.id] ?? 0)} (estimado)</dd>
         <dt>Reputação</dt>
         <dd>
           {club.reputation}
@@ -114,6 +127,8 @@ export function ClubTab() {
       >
         Sair para o menu
       </button>
+        </>
+      )}
     </section>
   );
 }

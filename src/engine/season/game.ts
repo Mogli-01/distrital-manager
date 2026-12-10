@@ -17,6 +17,21 @@ import { SAVE_VERSION } from './save';
 import { cleanSetPieces, teamSheet } from './lineupEdit';
 import { OBJECTIVE_LABELS, objectiveFor, objectiveMet } from './objectives';
 import { addMessage } from './inbox';
+import { boardAfterMatch, boardMonth, boardSeasonEnd, emptyBoard, takeJob } from './board';
+import { closeMonthsUntil, emptyFinance, initBalances, leaguePrizes, matchMoney, setBudget, settleAiBalances } from './finance';
+import {
+  aiMarketMonth,
+  aiOffersForUser,
+  capWages,
+  emptyMarket,
+  expireContracts,
+  expireIncoming,
+  findPlayer,
+  refreshFreeAgents,
+  returnLoans,
+} from './market';
+import { completeScouting, emptyScouting } from './scouting';
+import { fairWage } from './economy';
 import { applyMatchMorale, updateDressingRoom } from './morale';
 import { applyTrainingWeek, DEFAULT_TRAINING, EMPTY_TRAINING_LOG } from './training';
 import {
@@ -133,6 +148,10 @@ export function newGame({ world, userClubId, managerName, seed }: NewGameOptions
     history: [],
     inbox: [],
     nextMessageId: 1,
+    finance: emptyFinance(),
+    market: emptyMarket(),
+    scouting: emptyScouting(),
+    board: emptyBoard(),
   };
   for (const club of world.clubs) {
     const players = world.playersByClub[club.id];
@@ -142,11 +161,32 @@ export function newGame({ world, userClubId, managerName, seed }: NewGameOptions
     }
   }
   startSeason(state, state.season.year);
+  state.board = emptyBoard(state.divisions[state.clubs[userClubId]!.divisionId]?.level ?? 5);
+  initBalances(state);
+  refreshFreeAgents(state);
+  setBudget(state);
+  aiOffersForUser(state, `${state.season.year}-07-15`);
   const club = state.clubs[userClubId]!;
   addMessage(state, 'board', `Bem-vindo ao ${club.name}, ${state.managerName}!`, {
     body: `A direção confia em ti para a época ${seasonLabel(state.season.year)}. Objetivo: ${OBJECTIVE_LABELS[state.season.objective].toLowerCase()}.`,
   });
   return state;
+}
+
+/** Gravações antigas (v4): saldos, bolsa de livres e orçamento. Não mexe em jogos já com economia. */
+export function completeEconomy(state: GameState): void {
+  if (Object.keys(state.finance.balances).length > 0) return;
+  const level = state.divisions[state.clubs[state.userClubId]!.divisionId]?.level ?? 5;
+  state.board = emptyBoard(level);
+  // Salários das gravações antigas passam para a escala nova (distritais quase amadores).
+  for (const p of Object.values(state.players)) {
+    const lvl = state.divisions[state.clubs[p.clubId]?.divisionId ?? '']?.level ?? level;
+    p.contract.wage = Math.min(p.contract.wage, fairWage(p, lvl));
+  }
+  initBalances(state);
+  refreshFreeAgents(state);
+  setBudget(state);
+  if (state.season.date) state.finance.lastMonth = state.season.date.slice(0, 7);
 }
 
 /**
@@ -504,10 +544,13 @@ function isDetailed(state: GameState, comp: CompetitionState, setup: FixtureSetu
  * jogador usa `userOutput` se vier (jogo ao vivo); senão é simulado como os outros.
  */
 export function playDay(state: GameState, userOutput?: MatchOutput): PlayedMatch[] {
+  if (state.board.fired) throw new Error('Foste despedido: escolhe um dos clubes que te querem.');
   if (state.season.finished) throw new Error('A época já acabou');
   const date = prepareDay(state);
   if (!date) throw new Error('A época já acabou');
   state.season.date = date;
+  monthlyBusiness(state, date);
+  completeScouting(state, date, (id) => findPlayer(state, id));
 
   const withSquad = clubsWithSquads(state);
   const setups = dayFixtures(state);
@@ -537,6 +580,13 @@ export function playDay(state: GameState, userOutput?: MatchOutput): PlayedMatch
   for (const m of played) {
     const comp = comps.get(m.setup.compId)!;
     comp.results[m.setup.fixture.id] = m.result;
+    matchMoney(state, comp, m.setup.fixture, m.result, m.setup.seed);
+    if (involves(m.setup.fixture, state.userClubId)) {
+      const home = m.setup.fixture.homeClubId === state.userClubId;
+      const [gf, ga] = home ? [m.result.homeGoals, m.result.awayGoals] : [m.result.awayGoals, m.result.homeGoals];
+      const shootout = m.result.penalties ? (home ? m.result.penalties.home - m.result.penalties.away : m.result.penalties.away - m.result.penalties.home) : 0;
+      boardAfterMatch(state, gf + Math.sign(shootout) * 0.5, ga, m.setup.knockout);
+    }
     (byComp.get(comp.id) ?? byComp.set(comp.id, []).get(comp.id)!).push(m);
     if (!m.output) continue;
     applyMatch(state, m.setup.fixture, m.output);
@@ -564,12 +614,23 @@ export function playDay(state: GameState, userOutput?: MatchOutput): PlayedMatch
     }
   }
   boardReview(state);
+  aiOffersForUser(state, date);
+  expireIncoming(state, date);
 
   state.season.nextRound++;
   // Descanso até ao próximo dia de jogos (uma semana inteira chega para recuperar).
   const next = prepareDay(state);
   recoverFitness(state, next ? daysBetween(date, next) - 1 : 7);
   return played;
+}
+
+/** Fecha os meses que passaram: contas de todos os clubes, mercado da IA e direção. */
+function monthlyBusiness(state: GameState, date: string) {
+  for (const month of closeMonthsUntil(state, date)) {
+    const m = month.slice(5, 7);
+    if (m === '07' || m === '08' || m === '01') aiMarketMonth(state, month);
+    boardMonth(state, month);
+  }
 }
 
 /** Compatibilidade: joga o próximo dia de jogos. */
@@ -645,9 +706,17 @@ function boardReview(state: GameState) {
   });
 }
 
-/** Joga os dias que faltam. */
+/** Despedido: aceita a primeira proposta (simulação automática). */
+export function autoTakeJob(state: GameState): void {
+  if (state.board.fired && state.board.offers[0]) takeJob(state, state.board.offers[0]);
+}
+
+/** Joga os dias que faltam (simulação automática: se for despedido, aceita a primeira proposta). */
 export function playRestOfSeason(state: GameState): void {
-  while (!state.season.finished) playDay(state);
+  while (!state.season.finished) {
+    autoTakeJob(state);
+    playDay(state);
+  }
 }
 
 // ---------------------------------------------------------------- evolução, reformas e formação
@@ -1039,6 +1108,12 @@ export function startNextSeason(state: GameState): SeasonSummary {
   }
   const summary = summarize(state, outcomes);
   state.history.push(summary);
+  const tables = new Map(
+    state.season.competitions.filter((c) => c.kind === 'league').map((c) => [c.id, standingsOf(state, c).map((r) => r.clubId)]),
+  );
+  leaguePrizes(state, state.season.competitions, tables);
+  const cupsWon = state.season.competitions.filter((c) => c.kind === 'cup' && c.knockout?.winners[0] === state.userClubId).length;
+  boardSeasonEnd(state, summary, cupsWon);
   addMessage(state, 'board', summary.user.objectiveMet ? 'Objetivo cumprido!' : 'Objetivo falhado', {
     body: summary.user.promoted
       ? `Subida de divisão! A direção está radiante.`
@@ -1060,6 +1135,16 @@ export function startNextSeason(state: GameState): SeasonSummary {
   // 1. Mudanças de divisão e contas certas em cada divisão.
   applyMoves(state, outcomes);
   balanceDivisions(state, nextYear);
+  for (const id of Object.keys(state.finance.balances)) if (!state.clubs[id]) delete state.finance.balances[id];
+  initBalances(state);
+  settleAiBalances(state);
+
+  // Empréstimos acabam e os contratos que terminam libertam jogadores.
+  const back = returnLoans(state);
+  if (back.length > 0) addMessage(state, 'assistant', `Acabam os empréstimos: ${back.join(', ')}.`);
+  const left = expireContracts(state);
+  if (left.length > 0) addMessage(state, 'assistant', `Saem em fim de contrato: ${left.join(', ')}.`);
+  capWages(state);
 
   // 2. Jogadores: evolução, reformas, um ano mais velhos e jovens da formação.
   developAll(state);
@@ -1080,8 +1165,12 @@ export function startNextSeason(state: GameState): SeasonSummary {
 
   // 4. Nova época.
   startSeason(state, nextYear);
+  refreshFreeAgents(state);
+  setBudget(state);
+  // Pré-época (julho): a janela de verão está aberta e chegam propostas.
+  aiOffersForUser(state, `${nextYear}-07-15`);
   addMessage(state, 'board', `Começa a época ${seasonLabel(nextYear)}`, {
-    body: `Objetivo da direção: ${OBJECTIVE_LABELS[state.season.objective].toLowerCase()}.`,
+    body: `Objetivo da direção: ${OBJECTIVE_LABELS[state.season.objective].toLowerCase()}. Orçamento salarial: ${state.finance.budget.wageMonthly.toLocaleString('pt-PT')} €/mês; para transferências: ${state.finance.budget.transfer.toLocaleString('pt-PT')} €.`,
   });
   return summary;
 }

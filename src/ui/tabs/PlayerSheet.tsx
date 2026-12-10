@@ -1,11 +1,23 @@
 import { calculateOverall } from '../../data/schemas';
 import { ATTRIBUTE_GROUPS } from '../../engine/constants';
 import { displayName } from '../../engine/match/engine';
-import { averageRating, MAX_SQUAD, moraleLabel } from '../../engine/season';
+import {
+  attributeRange,
+  averageRating,
+  findPlayer,
+  FREE_CLUB,
+  knowledgeOf,
+  MAX_SQUAD,
+  moraleLabel,
+  overallRange,
+  potentialRange,
+  rangeText,
+} from '../../engine/season';
 import { useGameStore } from '../../store/useGameStore';
 import { useNavStore } from '../../store/useNavStore';
 import { Bar, Header } from '../components/common';
 import { ATTRIBUTE_GROUP_NAMES, ATTRIBUTE_NAMES, FOOT_NAMES, POSITION_NAMES } from '../labels';
+import { PlayerMarket } from './PlayerMarket';
 import { StatusIcons } from './SquadTab';
 
 export function PlayerSheet({ playerId }: { playerId: string }) {
@@ -14,7 +26,7 @@ export function PlayerSheet({ playerId }: { playerId: string }) {
   const promote = useGameStore((s) => s.promote);
   const release = useGameStore((s) => s.release);
   const junior = game.juniors[playerId];
-  const p = game.players[playerId] ?? junior;
+  const p = findPlayer(game, playerId) ?? junior;
   if (!p) {
     return (
       <section>
@@ -29,6 +41,7 @@ export function PlayerSheet({ playerId }: { playerId: string }) {
     ? (['goalkeeping', 'mental', 'physical', 'technical'] as const)
     : (['technical', 'mental', 'physical'] as const));
   const club = game.clubs[p.clubId];
+  const exact = junior !== undefined || knowledgeOf(game, p) >= 1;
 
   return (
     <section>
@@ -38,11 +51,11 @@ export function PlayerSheet({ playerId }: { playerId: string }) {
             <span className="muted">{p.number}</span> {displayName(p)}
           </>
         }
-        subtitle={`${POSITION_NAMES[p.position]} · ${club?.shortName ?? ''}${junior ? ' (juniores)' : ''}`}
+        subtitle={`${POSITION_NAMES[p.position]} · ${club?.shortName ?? 'Sem clube'}${junior ? ' (juniores)' : ''}`}
         onBack={() => openPlayer(null)}
         right={
-          <span className="badge big" title="Geral (estimado)">
-            {calculateOverall(p)}
+          <span className={exact ? 'badge big' : 'badge big range'} title="Geral (estimado)">
+            {exact ? calculateOverall(p) : rangeText(overallRange(game, p))}
           </span>
         }
       />
@@ -107,13 +120,21 @@ export function PlayerSheet({ playerId }: { playerId: string }) {
           </>
         )}
         <dt>Potencial</dt>
-        <dd>{p.potential} (estimado)</dd>
+        <dd>{exact ? p.potential : rangeText(potentialRange(game, p))} (estimado)</dd>
         <dt>Contrato</dt>
         <dd>
-          até {new Date(p.contract.expires).getFullYear()} ·{' '}
-          {p.contract.wage > 0 ? `${p.contract.wage.toLocaleString('pt-PT')} €/mês (estimado)` : 'amador'}
+          {p.clubId === FREE_CLUB ? (
+            'sem contrato'
+          ) : (
+            <>
+              até {new Date(p.contract.expires).getFullYear()} ·{' '}
+              {p.contract.wage > 0 ? `${p.contract.wage.toLocaleString('pt-PT')} €/mês (estimado)` : 'amador'}
+            </>
+          )}
         </dd>
       </dl>
+
+      {!junior && <PlayerMarket p={p} />}
 
       <h2>Época</h2>
       <div className="stat-grid">
@@ -128,13 +149,16 @@ export function PlayerSheet({ playerId }: { playerId: string }) {
         <div key={g}>
           <h2>{ATTRIBUTE_GROUP_NAMES[g]}</h2>
           <ul className="attrs">
-            {ATTRIBUTE_GROUPS[g].map((key) => (
-              <li key={key}>
-                <span className="attr-name">{ATTRIBUTE_NAMES[key]}</span>
-                <Bar value={p.attributes[key]} max={20} tone="auto" />
-                <strong className="attr-value">{p.attributes[key]}</strong>
-              </li>
-            ))}
+            {ATTRIBUTE_GROUPS[g].map((key) => {
+              const [lo, hi] = exact ? [p.attributes[key], p.attributes[key]] : attributeRange(game, p, key);
+              return (
+                <li key={key}>
+                  <span className="attr-name">{ATTRIBUTE_NAMES[key]}</span>
+                  <Bar value={(lo + hi) / 2} max={20} tone="auto" />
+                  <strong className="attr-value">{rangeText([lo, hi])}</strong>
+                </li>
+              );
+            })}
           </ul>
         </div>
       ))}

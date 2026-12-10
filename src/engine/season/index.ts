@@ -9,6 +9,8 @@ export {
   playRound,
   advanceToUserMatch,
   playRestOfSeason,
+  autoTakeJob,
+  completeEconomy,
   divisionOutcome,
   startNextSeason,
   standings,
@@ -120,3 +122,8 @@ export {
   SERIES_LETTERS,
 } from './pyramid';
 export { totalPromotions, promotionPlaces } from './objectives';
+export * from './economy';
+export * from './finance';
+export * from './market';
+export * from './scouting';
+export * from './board';
