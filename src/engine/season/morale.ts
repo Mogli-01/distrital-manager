@@ -5,7 +5,7 @@ import type { Player } from '../../data/schemas';
 import type { MatchOutput } from '../match/types';
 import { overallFor } from '../overall';
 import { addMessage } from './inbox';
-import { teamSheet } from './lineupEdit';
+import { clubSquad, teamSheet, type SquadIndex } from './lineupEdit';
 import type { GameState, InboxMessage } from './types';
 
 export const MORALE_BASE = 65;
@@ -25,9 +25,6 @@ const available = (state: GameState, id: string) => {
   return !s || (s.injury === 0 && s.suspension === 0);
 };
 
-const squadOf = (state: GameState, clubId: string) =>
-  Object.values(state.players).filter((p) => p.clubId === clubId);
-
 const byOverall = (a: Player, b: Player) =>
   overallFor(b.attributes, b.position) - overallFor(a.attributes, a.position) || a.id.localeCompare(b.id);
 
@@ -35,9 +32,9 @@ const byOverall = (a: Player, b: Player) =>
  * Os "importantes": o onze que o adjunto escolheria (os melhores disponíveis para
  * cada lugar da formação). Um terceiro guarda-redes nunca conta como importante.
  */
-export function keyPlayers(state: GameState, clubId: string): Set<string> {
+export function keyPlayers(state: GameState, clubId: string, index?: SquadIndex): Set<string> {
   const auto = clubId === state.userClubId ? { ...state, userLineup: null } : state;
-  return new Set(teamSheet(auto, clubId).lineup.map((l) => l.player.id));
+  return new Set(teamSheet(auto, clubId, undefined, index).lineup.map((l) => l.player.id));
 }
 
 export function moraleLabel(morale: number): string {
@@ -49,15 +46,15 @@ export function moraleLabel(morale: number): string {
 }
 
 /** Atualiza a moral dos dois plantéis depois de um jogo. */
-export function applyMatchMorale(state: GameState, homeId: string, awayId: string, out: MatchOutput): void {
+export function applyMatchMorale(state: GameState, homeId: string, awayId: string, out: MatchOutput, index?: SquadIndex): void {
   const sides = [
     { clubId: homeId, gf: out.homeGoals, ga: out.awayGoals },
     { clubId: awayId, gf: out.awayGoals, ga: out.homeGoals },
   ];
   for (const { clubId, gf, ga } of sides) {
     const result = gf > ga ? 3 : gf < ga ? -3 : 0;
-    const important = keyPlayers(state, clubId);
-    for (const p of squadOf(state, clubId)) {
+    const important = keyPlayers(state, clubId, index);
+    for (const p of clubSquad(state, clubId, index)) {
       const rating = out.ratings[p.id];
       let d: number;
       if (rating !== undefined) {
@@ -91,7 +88,7 @@ export function updateDressingRoom(state: GameState, out: MatchOutput): void {
   const round = state.season.nextRound;
   const important = keyPlayers(state, state.userClubId);
   let pendingTalks = state.inbox.filter((m) => m.talk && m.talk.answer === null).length;
-  for (const p of squadOf(state, state.userClubId)) {
+  for (const p of clubSquad(state, state.userClubId)) {
     const played = out.ratings[p.id] !== undefined;
     d.benchStreak[p.id] = played || !available(state, p.id) ? 0 : (d.benchStreak[p.id] ?? 0) + 1;
 
@@ -134,7 +131,7 @@ export interface TalkResult {
 
 /** Efeito de cada resposta (determinístico, depende da idade e do estatuto do jogador). */
 export function talkEffect(state: GameState, player: Player, answer: number): TalkResult {
-  const rank = squadOf(state, player.clubId).sort(byOverall).findIndex((p) => p.id === player.id);
+  const rank = clubSquad(state, player.clubId).sort(byOverall).findIndex((p) => p.id === player.id);
   if (answer === 0) return { morale: 10, reply: 'Obrigado, mister. Vou estar pronto.' };
   if (answer === 1) {
     return player.age <= 23

@@ -122,6 +122,7 @@ export {
   SERIES_LETTERS,
 } from './pyramid';
 export { totalPromotions, promotionPlaces } from './objectives';
+export * from './matchday';
 export * from './economy';
 export * from './finance';
 export * from './market';

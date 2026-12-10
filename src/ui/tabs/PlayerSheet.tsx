@@ -12,6 +12,7 @@ import {
   overallRange,
   potentialRange,
   rangeText,
+  formLabel,
 } from '../../engine/season';
 import { useGameStore } from '../../store/useGameStore';
 import { useNavStore } from '../../store/useNavStore';
@@ -92,6 +93,12 @@ export function PlayerSheet({ playerId }: { playerId: string }) {
       <dl className="info">
         <dt>Idade</dt>
         <dd>{p.age} anos</dd>
+        {game.form[p.id] && (
+          <>
+            <dt>Forma</dt>
+            <dd>{formLabel(game.form[p.id])}</dd>
+          </>
+        )}
         <dt>Nacionalidade</dt>
         <dd>{p.nationality}</dd>
         <dt>Pé</dt>

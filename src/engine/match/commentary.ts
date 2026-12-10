@@ -9,7 +9,8 @@ export type CommentaryKey =
   | 'miss' | 'missHeader' | 'missFreeKick' | 'save' | 'saveHeader' | 'saveFreeKick'
   | 'corner' | 'foul' | 'yellow' | 'secondYellow' | 'red'
   | 'injury' | 'penalty' | 'penaltyMiss' | 'penaltySaved'
-  | 'substitution' | 'tactic';
+  | 'substitution' | 'tactic'
+  | 'goalCounter' | 'ownGoal' | 'missLong' | 'coachAttack' | 'coachDefend';
 
 const LINES: Record<CommentaryKey, readonly string[]> = {
   kickoff: [
@@ -139,6 +140,27 @@ const LINES: Record<CommentaryKey, readonly string[]> = {
   substitution: [
     'Substituição no {t}: sai {p}, entra {a}.',
     'Mexida no {t}: {a} rende {p}.',
+  ],
+  goalCounter: [
+    'GOLO! Contra-ataque fulminante do {t} e {p} não perdoa!',
+    'GOLO! Recuperação, três toques e {p} aparece na cara do guarda-redes!',
+    'GOLO do {t}! Apanhou a defesa descompensada e {p} fez o resto!',
+  ],
+  ownGoal: [
+    'AUTOGOLO! {p} desvia para a própria baliza! Golo do {t}.',
+    'Que infelicidade! {p} tenta cortar e marca na própria baliza. Golo do {t}.',
+  ],
+  missLong: [
+    '{p} tenta de longe, mas a bola sai muito por cima.',
+    'Remate de meia distância de {p}, ao lado.',
+  ],
+  coachAttack: [
+    'O treinador do {t} arrisca e manda a equipa para a frente.',
+    'O {t} sobe as linhas à procura do golo.',
+  ],
+  coachDefend: [
+    'O {t} recua e protege-se.',
+    'O treinador do {t} fecha a equipa atrás.',
   ],
   tactic: [
     'O treinador do {t} muda a tática.',

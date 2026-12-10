@@ -5,6 +5,7 @@ import type { Formation } from '../match/types';
 import { overallFor } from '../overall';
 import { competitionOf, standings, userNextFixture } from './game';
 import { teamSheet } from './lineupEdit';
+import { plannedTactic } from './matchday';
 import type { GameState, UserLineup } from './types';
 
 /** Onze e banco que o adjunto escolhe (os melhores disponíveis na formação atual). */
@@ -87,20 +88,20 @@ export function opponentReport(state: GameState): OpponentReport | null {
   const idx = table.findIndex((r) => r.clubId === clubId);
   const row = idx >= 0 ? table[idx]! : null;
   const form = recentForm(state, clubId);
-  const tactic = state.tactics[clubId];
+  const tactic = plannedTactic(state, clubId, state.userClubId, !home);
 
   let advice: string;
   if (form.length >= 3 && points(form) >= form.length * 2.2) advice = 'Estão em grande forma. Cuidado com o arranque do jogo.';
   else if (form.length >= 3 && points(form) <= form.length * 0.8) advice = 'Chegam em má fase. É uma boa altura para pressionar.';
-  else if (tactic && tactic.mentality >= 1) advice = 'Costumam atacar muito: há espaço nas costas da defesa.';
-  else if (tactic && tactic.mentality <= -1) advice = 'Jogam fechados. Vai ser preciso paciência e largura.';
+  else if (tactic.mentality >= 1) advice = 'Costumam atacar muito: há espaço nas costas da defesa.';
+  else if (tactic.mentality <= -1) advice = 'Jogam fechados. Vai ser preciso paciência e largura.';
   else advice = 'Equipa equilibrada. Os detalhes vão decidir.';
 
   return {
     clubId,
     home,
     position: row ? idx + 1 : null,
-    formation: tactic?.formation ?? '4-4-2',
+    formation: tactic.formation,
     form,
     goalsFor: row?.goalsFor ?? 0,
     goalsAgainst: row?.goalsAgainst ?? 0,

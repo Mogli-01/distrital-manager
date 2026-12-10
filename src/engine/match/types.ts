@@ -39,6 +39,27 @@ export interface TeamInput {
   autoSubs?: boolean;
   /** Capitão e marcadores de bolas paradas (ids). Vazio = o motor escolhe o melhor em campo. */
   setPieces?: SetPieces;
+  /** Treinador da IA: muda a tática durante o jogo. Por defeito: false. */
+  aiCoach?: boolean;
+  /** Forma recente de cada jogador (-1 = péssima, 1 = excelente). */
+  form?: Record<string, number>;
+}
+
+export type Weather = 'sun' | 'clouds' | 'rain' | 'wind';
+export type Pitch = 'grass' | 'synthetic' | 'dirt';
+
+/** Circunstâncias do jogo. */
+export interface MatchContext {
+  referee: string;
+  /** Rigor do árbitro (1 = normal; mais alto = mais cartões). */
+  strictness: number;
+  weather: Weather;
+  pitch: Pitch;
+  /** 0 = jogo normal, 1 = jogo grande, 2 = dérbi. */
+  tension: 0 | 1 | 2;
+  attendance: number;
+  /** Público comparado com o normal da divisão (1 = normal). */
+  crowd: number;
 }
 
 export interface SetPieces {
@@ -55,6 +76,45 @@ export interface MatchInput {
   neutralVenue?: boolean;
   /** Eliminatória: se acabar empatado há prolongamento (2 x 15) e penáltis. */
   knockout?: boolean;
+  context?: MatchContext;
+}
+
+/** Zona do campo (grelha de 6 x 4), da baliza da casa (col 0) à de fora (col 5). */
+export interface BallZone {
+  col: number;
+  row: number;
+}
+
+/** Posição de um jogador no campo (x, y de 0 a 100). */
+export interface PlayerPosition {
+  id: string;
+  side: Side;
+  x: number;
+  y: number;
+}
+
+/** Toque na bola (para desenhar a jogada). */
+export interface Touch {
+  playerId: string;
+  side: Side;
+  x: number;
+  y: number;
+  action: 'pass' | 'longBall' | 'dribble' | 'cross' | 'shot' | 'tackle';
+}
+
+export type GoalType = 'openPlay' | 'counter' | 'setPiece' | 'header' | 'penalty' | 'ownGoal';
+
+/** Um remate (mapa de remates). */
+export interface Shot {
+  minute: number;
+  side: Side;
+  playerId: string;
+  x: number;
+  y: number;
+  zone: BallZone;
+  /** Golos esperados (0-1). */
+  xg: number;
+  result: 'goal' | 'saved' | 'missed';
 }
 
 export type MatchEventType =
@@ -88,6 +148,15 @@ export interface MatchEvent {
   /** Segundo jogador (assistência, quem entra…). */
   secondPlayerId?: string;
   text: string;
+  /** Bola no campo (x, y de 0 a 100) e a zona em que está. */
+  ball: { x: number; y: number };
+  zone: BallZone;
+  /** Posições aproximadas de quem está em campo. */
+  positions: PlayerPosition[];
+  /** Toques que levaram ao lance (remates e golos). */
+  play?: Touch[];
+  /** Como foi o golo. Num autogolo, `playerId` é quem marcou na própria baliza. */
+  goalType?: GoalType;
 }
 
 export interface TeamStats {
@@ -99,6 +168,12 @@ export interface TeamStats {
   fouls: number;
   yellows: number;
   reds: number;
+  /** Golos esperados. */
+  xg: number;
+  passes: number;
+  passesCompleted: number;
+  duels: number;
+  duelsWon: number;
 }
 
 export interface MatchOutput {
@@ -108,6 +183,8 @@ export interface MatchOutput {
   stats: Record<Side, TeamStats>;
   /** Nota de 1 a 10 de cada jogador que entrou em campo. */
   ratings: Record<string, number>;
+  /** Todos os remates, por ordem. */
+  shots: Shot[];
   /** Condição física (0-100) no fim do jogo de cada jogador que entrou em campo. */
   fitness: Record<string, number>;
   /** Houve prolongamento. */

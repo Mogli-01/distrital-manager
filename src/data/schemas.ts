@@ -33,6 +33,8 @@ export const ClubSchema = z.object({
   /** Caminho do emblema real (opcional). Por defeito procura public/emblems/<id>.png|.svg. */
   emblem: z.string().optional(),
   reputation: z.number().int().min(1).max(100),
+  /** Piso do estádio (opcional; se faltar, o jogo estima-o pela divisão). */
+  pitch: z.enum(['grass', 'synthetic', 'dirt']).optional(),
   /** Orçamento anual em euros. */
   budget: z.number().int().nonnegative(),
   divisionId: id,
