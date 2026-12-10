@@ -448,6 +448,11 @@ button { touch-action: manipulation; }
 .ev-halftime, .ev-fulltime, .ev-kickoff { color: var(--muted); font-style: italic; }
 
 .report { margin-top: 10px; }
+.shot-maps { display: grid; gap: 10px; }
+.shot-map { display: grid; grid-template-columns: repeat(6, 1fr); gap: 2px; }
+.shot-map span { min-height: 26px; display: grid; place-items: center; font-size: 12px; border-radius: 4px; background: rgb(255 255 255 / 6%); }
+.shot-map .shot { background: rgb(255 255 255 / 16%); }
+.shot-map .goal { background: rgb(46 160 67 / 45%); font-weight: 700; }
 .table.stats-table th, .table.stats-table td { width: 25%; }
 .table.stats-table td:nth-child(2) { width: 50%; }
 .stats-table th { text-align: center; }

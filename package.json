@@ -10,6 +10,7 @@
     "test": "vitest run",
     "test:watch": "vitest",
     "sim": "tsx scripts/sim.ts",
+    "perf": "tsx scripts/perf.ts",
     "calibrate": "tsx scripts/calibrate.ts",
     "season": "tsx scripts/season.ts"
   },

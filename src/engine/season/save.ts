@@ -4,7 +4,7 @@
 
 import type { GameState } from './types';
 
-export const SAVE_VERSION = 5;
+export const SAVE_VERSION = 6;
 
 type RawSave = Record<string, unknown> & { version?: unknown };
 export type Migration = (save: RawSave) => RawSave;
@@ -75,6 +75,9 @@ export const MIGRATIONS: Record<number, Migration> = {
     scouting: { known: {}, scouts: 1, assignments: [] },
     board: { confidence: 60, managerRep: 30, fired: false, offers: [] },
   }),
+  // v5 -> v6 (Parte 7A): forma recente dos jogadores.
+  // As formações dos adversários escolhem-se ao carregar (ver validateSave).
+  5: (save) => ({ ...save, form: {} }),
 };
 
 export class SaveError extends Error {}

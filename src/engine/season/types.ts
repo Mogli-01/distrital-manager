@@ -321,6 +321,8 @@ export interface GameState {
   progress: Record<string, number>;
   season: SeasonState;
   seasonStats: Record<string, PlayerSeasonStats>;
+  /** Notas dos últimos 5 jogos de cada jogador, da mais antiga para a mais recente. */
+  form: Record<string, number[]>;
   history: SeasonSummary[];
   /** Caixa de mensagens, da mais recente para a mais antiga. */
   inbox: InboxMessage[];

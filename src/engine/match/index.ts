@@ -17,4 +17,7 @@ export {
   type LiveTeamView,
 } from './engine';
 export { ROLES, ROLE_IDS, ROLES_BY_POSITION, defaultRole, validRole, type RoleId, type RoleDef } from './roles';
+export { WEATHER_LABELS, PITCH_LABELS, strictnessLabel } from './context';
+export { preferredFormation, matchPlan, coachTactic } from './coach';
+export { COLS, ROWS, shotMap } from './pitch';
 export { quickMatch, QUICK_PARAMS, type QuickResult } from './quick';

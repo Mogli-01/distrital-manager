@@ -3,6 +3,7 @@
 
 import { z } from 'zod';
 import { migrateSave, SaveError } from '../engine/season/save';
+import { chooseAiFormations } from '../engine/season/matchday';
 import { completeEconomy } from '../engine/season/game';
 import type { GameState } from '../engine/season/types';
 import { FORMATIONS } from '../engine/match/types';
@@ -115,6 +116,7 @@ export const GameStateSchema = z.object({
     z.string(),
     z.object({ clubId: z.string(), apps: nonNeg, goals: nonNeg, assists: nonNeg, yellows: nonNeg, reds: nonNeg, ratingSum: z.number() }),
   ),
+  form: z.record(z.string(), z.array(z.number()).max(5)),
   history: z.array(
     z.object({
       year: int,
@@ -233,5 +235,7 @@ export function validateSave(raw: unknown): GameState {
   const state = result.data as GameState;
   if (!state.clubs[state.userClubId]) throw new SaveError('Gravação danificada: o clube do treinador não existe.');
   completeEconomy(state);
+  // Gravações anteriores à Parte 7A: os adversários ainda jogavam todos em 4-4-2.
+  if (((raw as { version?: number }).version ?? 0) < 6) chooseAiFormations(state);
   return state;
 }

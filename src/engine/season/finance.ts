@@ -211,7 +211,9 @@ export function settleAiBalances(state: GameState): void {
     const revenue = clubRevenue(state, club.id);
     const b = state.finance.balances[club.id] ?? 0;
     const target = revenue * 0.2;
-    state.finance.balances[club.id] = roundMoney(b + (target - b) * 0.4);
+    // Quem desceu não fica a viver do dinheiro da divisão de cima.
+    const next = Math.min(b + (target - b) * 0.4, revenue * 3);
+    state.finance.balances[club.id] = roundMoney(next);
   }
 }
 

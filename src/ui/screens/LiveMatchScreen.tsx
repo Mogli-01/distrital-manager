@@ -12,8 +12,10 @@ import {
   stepMatch,
   type MatchState,
 } from '../../engine/match/engine';
+import { PITCH_LABELS, strictnessLabel, WEATHER_LABELS } from '../../engine/match/context';
+import { shotMap } from '../../engine/match/pitch';
 import type { Intervention, MatchEvent, MatchOutput, Side, Tactic, TeamStats } from '../../engine/match/types';
-import { buildMatchInput } from '../../engine/season';
+import { buildMatchInput, matchContext } from '../../engine/season';
 import { useGameStore } from '../../store/useGameStore';
 import { useNavStore } from '../../store/useNavStore';
 import { useSettingsStore, type MatchSpeed } from '../../store/useSettingsStore';
@@ -66,6 +68,7 @@ export function LiveMatchScreen() {
     matchRef.current = createMatch(input, setup.seed);
   }
   const match = matchRef.current;
+  const context = useMemo(() => matchContext(game, setup), [game, setup]);
 
   const [playing, setPlaying] = useState(true);
   const [speed, setSpeed] = useState<MatchSpeed>(matchSpeed);
@@ -149,6 +152,14 @@ export function LiveMatchScreen() {
           </span>
         </div>
 
+        {match.step === 0 || !playing ? (
+          <p className="muted small center">
+            {context.tension === 2 ? 'Dérbi · ' : context.tension === 1 ? 'Jogo grande · ' : ''}
+            {WEATHER_LABELS[context.weather]} · {PITCH_LABELS[context.pitch]} · {context.attendance.toLocaleString('pt-PT')} pessoas
+            <br />
+            Árbitro: {context.referee} ({strictnessLabel(context.strictness)})
+          </p>
+        ) : null}
         {!output && (
           <div className="live-controls">
             <button className="btn primary" onClick={() => setPlaying(!playing)} aria-label={playing ? 'Pausa' : 'Continuar'}>
@@ -283,6 +294,19 @@ function PausePanel({
           )}
           {!outId ? (
             <ul className="list compact">
+              {team.hurt
+                .filter((h) => !involved.has(h.player.id))
+                .map((h) => (
+                  <li key={h.player.id}>
+                    <button className="row" disabled={subsLeft <= 0} onClick={() => setOutId(h.player.id)}>
+                      <span className="shirt small">{h.slot}</span>
+                      <span className="row-main">
+                        <span className="row-title">✚ {displayName(h.player)}</span>
+                        <span className="muted small">Lesionado: a equipa está com menos um</span>
+                      </span>
+                    </button>
+                  </li>
+                ))}
               {team.onPitch.map((op) => (
                 <li key={op.player.id}>
                   <button
@@ -343,15 +367,40 @@ const name = (match: MatchState, id: string) => {
 
 // ---------------------------------------------------------------- fim
 
-const STAT_ROWS: { key: keyof TeamStats; label: string; suffix?: string }[] = [
-  { key: 'possession', label: 'Posse de bola', suffix: '%' },
-  { key: 'shots', label: 'Remates' },
-  { key: 'shotsOnTarget', label: 'Remates à baliza' },
-  { key: 'corners', label: 'Cantos' },
-  { key: 'fouls', label: 'Faltas' },
-  { key: 'yellows', label: 'Amarelos' },
-  { key: 'reds', label: 'Vermelhos' },
+const pct = (part: number, total: number) => (total > 0 ? `${Math.round((100 * part) / total)}%` : '—');
+
+const STAT_ROWS: { label: string; value: (t: TeamStats) => string | number }[] = [
+  { label: 'Posse de bola', value: (t) => `${t.possession}%` },
+  { label: 'Golos esperados (xG)', value: (t) => t.xg.toFixed(2).replace('.', ',') },
+  { label: 'Remates', value: (t) => t.shots },
+  { label: 'Remates à baliza', value: (t) => t.shotsOnTarget },
+  { label: 'Passes certos', value: (t) => pct(t.passesCompleted, t.passes) },
+  { label: 'Duelos ganhos', value: (t) => t.duelsWon },
+  { label: 'Cantos', value: (t) => t.corners },
+  { label: 'Faltas', value: (t) => t.fouls },
+  { label: 'Amarelos', value: (t) => t.yellows },
+  { label: 'Vermelhos', value: (t) => t.reds },
 ];
+
+/** Remates por zona: cada equipa ataca para a direita. */
+function ShotMap({ output, side, name }: { output: MatchOutput; side: Side; name: string }) {
+  const map = shotMap(output.shots, side);
+  return (
+    <div>
+      <p className="muted small">{name} →</p>
+      <div className="shot-map" role="img" aria-label={`Remates do ${name} por zona`}>
+        {map.flatMap((row, r) =>
+          row.map((c, i) => (
+            <span key={`${r}-${i}`} className={c.goals ? 'goal' : c.shots ? 'shot' : ''}>
+              {c.shots || ''}
+              {c.goals ? ` (${c.goals}⚽)` : ''}
+            </span>
+          )),
+        )}
+      </div>
+    </div>
+  );
+}
 
 function MatchReport({
   output,
@@ -396,20 +445,23 @@ function MatchReport({
         </thead>
         <tbody>
           {STAT_ROWS.map((r) => (
-            <tr key={r.key}>
+            <tr key={r.label}>
               <td>
-                {output.stats.home[r.key]}
-                {r.suffix}
+                {r.value(output.stats.home)}
               </td>
               <td className="muted small">{r.label}</td>
               <td>
-                {output.stats.away[r.key]}
-                {r.suffix}
+                {r.value(output.stats.away)}
               </td>
             </tr>
           ))}
         </tbody>
       </table>
+      <h2>Mapa de remates</h2>
+      <div className="shot-maps">
+        <ShotMap output={output} side="home" name={homeName} />
+        <ShotMap output={output} side="away" name={awayName} />
+      </div>
       <h2>Notas</h2>
       <div className="ratings">
         {(['home', 'away'] as const).map((s) => (

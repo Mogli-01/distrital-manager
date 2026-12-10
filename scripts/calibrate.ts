@@ -1,5 +1,5 @@
 // npm run calibrate [jogos] — mostra as estatísticas do motor em muitos jogos.
-import { runCalibration } from '../src/engine/match/calibrate';
+import { levelProfile, runCalibration } from '../src/engine/match/calibrate';
 
 const n = Number(process.argv[2] ?? 10_000);
 const t0 = performance.now();
@@ -18,3 +18,8 @@ console.log(`Faltas por jogo:     ${r.foulsPerMatch.toFixed(1)}`);
 console.log(`Amarelos por jogo:   ${r.yellowsPerMatch.toFixed(2)}, vermelhos ${r.redsPerMatch.toFixed(2)}`);
 console.log(`Penáltis por jogo:   ${r.penaltiesPerMatch.toFixed(2)}`);
 console.log(`Forte vs fraca:      ${pct(r.strongWin)} vitórias, ${pct(r.strongDraw)} empates   (alvo 65-80%)`);
+console.log(`xG ${r.xgPerMatch.toFixed(2)}, contra-ataques ${r.countersPerMatch.toFixed(2)}, cabeça ${r.headersPerMatch.toFixed(2)}, autogolos ${r.ownGoalsPerMatch.toFixed(3)} (por jogo)`);
+for (const level of [1, 3, 5, 6]) {
+  const p = levelProfile(level);
+  console.log(`Nível ${level}: ${p.goals.toFixed(2)} golos, passe ${(100 * p.passAccuracy).toFixed(1)}%, posse do mais forte ${(50 + p.possessionGap).toFixed(1)}%`);
+}

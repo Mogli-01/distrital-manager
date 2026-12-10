@@ -11,8 +11,22 @@ import type { GameState, SavedTactic, UserLineup } from './types';
 export const BENCH_SIZE = 7;
 export const MAX_SAVED_TACTICS = 3;
 
-const clubSquad = (state: GameState, clubId: string) =>
-  Object.values(state.players).filter((p) => p.clubId === clubId);
+/** Jogadores por clube. Evita percorrer o mundo inteiro em cada consulta num dia de jogos. */
+export type SquadIndex = Map<string, Player[]>;
+
+export function squadIndex(state: GameState): SquadIndex {
+  const index: SquadIndex = new Map();
+  for (const p of Object.values(state.players)) {
+    const list = index.get(p.clubId);
+    if (list) list.push(p);
+    else index.set(p.clubId, [p]);
+  }
+  return index;
+}
+
+/** Plantel de um clube (pelo índice, se houver). */
+export const clubSquad = (state: GameState, clubId: string, index?: SquadIndex): Player[] =>
+  index?.get(clubId) ?? Object.values(state.players).filter((p) => p.clubId === clubId);
 
 const free = (state: GameState, id: string) => {
   const s = state.status[id];
@@ -32,10 +46,14 @@ export interface TeamSheet {
  * Onze e suplentes que o clube vai usar. Para o clube do jogador respeita
  * `userLineup`; os lugares vazios ou com indisponíveis são preenchidos pelo jogo.
  */
-export function teamSheet(state: GameState, clubId: string): TeamSheet {
-  const formation = state.tactics[clubId]?.formation ?? '4-4-2';
+export function teamSheet(
+  state: GameState,
+  clubId: string,
+  formation: Formation = state.tactics[clubId]?.formation ?? '4-4-2',
+  index?: SquadIndex,
+): TeamSheet {
   const slots = FORMATION_SLOTS[formation];
-  const squad = clubSquad(state, clubId);
+  const squad = clubSquad(state, clubId, index);
   let pool = squad.filter((p) => free(state, p.id));
   if (pool.length < 11) {
     // Emergência: chama os que estão quase recuperados ou castigados.

@@ -14,7 +14,7 @@ import { quickMatch } from '../match/quick';
 import { DEFAULT_TACTIC } from '../match/tactics';
 import type { MatchInput, MatchOutput, TeamInput } from '../match/types';
 import { SAVE_VERSION } from './save';
-import { cleanSetPieces, teamSheet } from './lineupEdit';
+import { cleanSetPieces, squadIndex, teamSheet, type SquadIndex } from './lineupEdit';
 import { OBJECTIVE_LABELS, objectiveFor, objectiveMet } from './objectives';
 import { addMessage } from './inbox';
 import { boardAfterMatch, boardMonth, boardSeasonEnd, emptyBoard, takeJob } from './board';
@@ -32,6 +32,7 @@ import {
 } from './market';
 import { completeScouting, emptyScouting } from './scouting';
 import { fairWage } from './economy';
+import { addFormRating, chooseAiFormations, formValue, matchContext, plannedTactic, pruneForm } from './matchday';
 import { applyMatchMorale, updateDressingRoom } from './morale';
 import { applyTrainingWeek, DEFAULT_TRAINING, EMPTY_TRAINING_LOG } from './training';
 import {
@@ -145,6 +146,7 @@ export function newGame({ world, userClubId, managerName, seed }: NewGameOptions
       reviewDone: false,
     },
     seasonStats: {},
+    form: {},
     history: [],
     inbox: [],
     nextMessageId: 1,
@@ -237,6 +239,8 @@ function startSeason(state: GameState, year: number) {
     reviewDone: false,
   };
   state.seasonStats = {};
+  pruneForm(state);
+  chooseAiFormations(state);
   state.season.competitions = createCompetitions(state, year, seed);
   const userClub = state.clubs[state.userClubId]!;
   state.season.objective = objectiveFor(
@@ -380,18 +384,23 @@ export function fixtureLabel(state: GameState, setup: FixtureSetup): string {
 }
 
 /** Equipa para um jogo: o onze escolhido (ou o melhor disponível), com a tática do clube. */
-export function teamInput(state: GameState, clubId: string): TeamInput {
+export function teamInput(state: GameState, clubId: string, rivalId?: string, atHome = true, index?: SquadIndex): TeamInput {
   const club = state.clubs[clubId]!;
-  const tactic = state.tactics[clubId] ?? DEFAULT_TACTIC;
-  const { lineup, bench } = teamSheet(state, clubId);
+  const tactic = rivalId ? plannedTactic(state, clubId, rivalId, atHome, index) : (state.tactics[clubId] ?? DEFAULT_TACTIC);
+  const { lineup, bench } = teamSheet(state, clubId, tactic.formation, index);
   const setPieces = clubId === state.userClubId ? { ...state.setPieces } : undefined;
-  return { clubId, name: club.shortName, lineup, bench, tactic: { ...tactic }, autoSubs: true, setPieces };
+  const form: Record<string, number> = {};
+  for (const p of [...lineup.map((l) => l.player), ...bench]) form[p.id] = formValue(state.form[p.id]);
+  const aiCoach = clubId !== state.userClubId;
+  return { clubId, name: club.shortName, lineup, bench, tactic: { ...tactic }, autoSubs: true, aiCoach, form, setPieces };
 }
 
-export function buildMatchInput(state: GameState, setup: FixtureSetup): MatchInput {
+export function buildMatchInput(state: GameState, setup: FixtureSetup, index?: SquadIndex): MatchInput {
+  const { homeClubId, awayClubId } = setup.fixture;
   return {
-    home: teamInput(state, setup.fixture.homeClubId),
-    away: teamInput(state, setup.fixture.awayClubId),
+    home: teamInput(state, homeClubId, awayClubId, true, index),
+    away: teamInput(state, awayClubId, homeClubId, false, index),
+    context: matchContext(state, setup),
     ...(setup.knockout ? { knockout: true } : {}),
   };
 }
@@ -449,6 +458,7 @@ function applyMatch(state: GameState, fixture: FixtureSetup['fixture'], out: Mat
     const st = ensureStats(state, p);
     st.apps++;
     st.ratingSum += rating;
+    addFormRating(state, id, rating);
   }
 
   const yellowed = new Set<string>();
@@ -460,6 +470,7 @@ function applyMatch(state: GameState, fixture: FixtureSetup['fixture'], out: Mat
     const userClub = p.clubId === state.userClubId;
     const key = `${fixture.id}-${p.id}`;
 
+    if (e.type === 'goal' && e.goalType === 'ownGoal') continue;
     if (e.type === 'goal') {
       st.goals++;
       const assister = e.secondPlayerId ? state.players[e.secondPlayerId] : undefined;
@@ -556,6 +567,7 @@ export function playDay(state: GameState, userOutput?: MatchOutput): PlayedMatch
   const setups = dayFixtures(state);
   const comps = new Map(state.season.competitions.map((c) => [c.id, c]));
   const overalls = squadOveralls(state);
+  let index = squadIndex(state);
 
   // As escalações escolhem-se antes de cumprir castigos e lesões deste dia.
   const played: PlayedMatch[] = setups.map((setup) => {
@@ -564,8 +576,10 @@ export function playDay(state: GameState, userOutput?: MatchOutput): PlayedMatch
     if (isDetailed(state, comp, setup, withSquad)) {
       ensureSquad(state, homeClubId, withSquad);
       ensureSquad(state, awayClubId, withSquad);
+      // Um plantel acabado de gerar ainda não está no índice.
+      if (!index.has(homeClubId) || !index.has(awayClubId)) index = squadIndex(state);
       const isUser = involves(setup.fixture, state.userClubId);
-      const output = isUser && userOutput ? userOutput : simulateMatch(buildMatchInput(state, setup), setup.seed);
+      const output = isUser && userOutput ? userOutput : simulateMatch(buildMatchInput(state, setup, index), setup.seed);
       return { setup, output, result: storedResult(output) };
     }
     const home = clubStrength(state, homeClubId, overalls);
@@ -591,7 +605,7 @@ export function playDay(state: GameState, userOutput?: MatchOutput): PlayedMatch
     if (!m.output) continue;
     applyMatch(state, m.setup.fixture, m.output);
     const { homeClubId, awayClubId } = m.setup.fixture;
-    applyMatchMorale(state, homeClubId, awayClubId, m.output);
+    applyMatchMorale(state, homeClubId, awayClubId, m.output, index);
     if (involves(m.setup.fixture, state.userClubId)) updateDressingRoom(state, m.output);
   }
   for (const [compId, matches] of byComp) {
