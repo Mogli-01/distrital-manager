@@ -2,7 +2,8 @@ import { beforeAll, describe, expect, it } from 'vitest';
 import { loadBundledLeague } from '../../data/bundled';
 import { validateSave } from '../../data/saveFile';
 import { buildMatchInput, newGame, playDay, userFixture } from './game';
-import { addFormRating, FORM_MATCHES, formValue, matchContext, municipality, pitchOf, plannedTactic, refereeOf, tensionOf, weatherOf } from './matchday';
+import { addFormRating, FORM_MATCHES, formValue, matchContext, pitchOf, plannedTactic, refereeOf, tensionOf, weatherOf } from './matchday';
+import { municipality } from './rivalry';
 import { SAVE_VERSION, serializeGame } from './save';
 import type { GameState } from './types';
 

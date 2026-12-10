@@ -68,20 +68,21 @@ export function playWhistle(long = false): void {
 }
 
 /** Multidão a festejar (mais alto se o golo for nosso). */
-export function playGoal(mine: boolean): void {
+export function playGoal(mine: boolean, derby = false): void {
   const a = audio();
   if (!a) return;
   const t = a.currentTime;
   const gain = a.createGain();
   gain.gain.setValueAtTime(0.0001, t);
-  gain.gain.exponentialRampToValueAtTime(mine ? 0.35 : 0.12, t + 0.15);
-  gain.gain.exponentialRampToValueAtTime(0.0001, t + 2.4);
-  crowd(a, gain).stop(t + 2.5);
+  gain.gain.exponentialRampToValueAtTime((mine ? 0.35 : 0.12) * (derby ? 1.4 : 1), t + 0.15);
+  const end = t + (derby ? 3.6 : 2.4);
+  gain.gain.exponentialRampToValueAtTime(0.0001, end);
+  crowd(a, gain).stop(end + 0.1);
 }
 
 let ambient: { src: AudioBufferSourceNode; gain: GainNode } | null = null;
-/** Murmúrio de fundo durante o jogo. */
-export function setAmbient(on: boolean): void {
+/** Murmúrio de fundo durante o jogo (level 1 = normal). */
+export function setAmbient(on: boolean, level = 1): void {
   if (!on) {
     ambient?.src.stop();
     ambient = null;
@@ -90,7 +91,7 @@ export function setAmbient(on: boolean): void {
   const a = audio();
   if (!a || ambient) return;
   const gain = a.createGain();
-  gain.gain.value = 0.025;
+  gain.gain.value = 0.025 * level;
   ambient = { src: crowd(a, gain), gain };
 }
 

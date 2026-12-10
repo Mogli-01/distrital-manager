@@ -8,6 +8,7 @@ import { generateFreeAgents } from '../playerGenerator';
 import { createRng, deriveSeed, hashString } from '../rng';
 import { defaultClause, fairWage, marketValue, roundMoney, wageCap, yearsLeft } from './economy';
 import { expense, income, levelOfClub, wageBill } from './finance';
+import { fansOnExit } from './fans';
 import { addMessage } from './inbox';
 import { cleanSetPieces } from './lineupEdit';
 import { clubsWithSquads } from './pyramid';
@@ -369,6 +370,7 @@ function completeDeal(state: GameState, deal: Deal, t: ContractTerms): Player {
     if (deal.swapPlayerId) {
       const swap = state.players[deal.swapPlayerId];
       if (swap && from) {
+        fansOnExit(state, swap);
         record(state, swap, user, from, 0, 'swap');
         movePlayer(state, swap, from);
       }
@@ -438,6 +440,7 @@ export function releasePlayer(state: GameState, playerId: string): number {
   if (userSquadSize(state) <= MIN_SQUAD_MARKET) throw new Error(`O plantel precisa de pelo menos ${MIN_SQUAD_MARKET} jogadores.`);
   const cost = releaseCost(state, p);
   expense(state, state.userClubId, 'wages', cost);
+  fansOnExit(state, p);
   record(state, p, state.userClubId, null, cost, 'release');
   movePlayer(state, p, FREE_CLUB);
   return cost;
@@ -458,6 +461,7 @@ export function loanOut(state: GameState, playerId: string): string {
   const rng = createRng(deriveSeed(state.seed, `loan-out:${p.id}:${today(state)}`));
   const club = candidates[rng.int(0, candidates.length - 1)]!;
   const share = [0.5, 0.75, 1][rng.int(0, 2)]!;
+  fansOnExit(state, p);
   record(state, p, state.userClubId, club.id, 0, 'loan');
   const from = state.userClubId;
   movePlayer(state, p, club.id);
@@ -509,6 +513,7 @@ export function answerIncoming(state: GameState, offerId: number, accept: boolea
   offer.status = 'accepted';
   income(state, state.userClubId, 'sales', offer.fee);
   expense(state, offer.fromClubId, 'transfers', offer.fee);
+  fansOnExit(state, p);
   record(state, p, state.userClubId, offer.fromClubId, offer.fee, 'transfer');
   const buyer = state.clubs[offer.fromClubId];
   movePlayer(state, p, offer.fromClubId);

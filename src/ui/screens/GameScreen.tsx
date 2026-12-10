@@ -16,6 +16,7 @@ import { TacticsTab } from '../tabs/TacticsTab';
 import { clubAccent, inkOn } from '../theme';
 import { useSwipe } from '../useSwipe';
 import { LiveMatchScreen } from './LiveMatchScreen';
+import { SeasonFinale } from './SeasonFinale';
 
 const TABS: { id: Tab; label: string; icon: string }[] = [
   { id: 'home', label: 'Início', icon: '⌂' },
@@ -29,6 +30,7 @@ const TABS: { id: Tab; label: string; icon: string }[] = [
 export function GameScreen() {
   const game = useGameStore((s) => s.game);
   const live = useGameStore((s) => s.live);
+  const finale = useGameStore((s) => s.finale);
   const tab = useNavStore((s) => s.tab);
   const setTab = useNavStore((s) => s.setTab);
   const playerId = useNavStore((s) => s.playerId);
@@ -72,6 +74,7 @@ export function GameScreen() {
 
   if (!game) return null;
   if (live) return <LiveMatchScreen />;
+  if (finale) return <SeasonFinale />;
 
   const club = game.clubs[game.userClubId]!;
   const division = game.divisions[club.divisionId]!;

@@ -20,6 +20,7 @@ import { useGameStore } from '../../store/useGameStore';
 import { useNavStore } from '../../store/useNavStore';
 import { useSettingsStore, type MatchSpeed, type MatchView } from '../../store/useSettingsStore';
 import { Bar, Segmented } from '../components/common';
+import { RIVALRY_LABELS } from '../../engine/season';
 import { ShotMapChart, XgChart } from '../components/charts';
 import { Emblem } from '../components/Emblem';
 import { MatchPitch } from '../components/MatchPitch';
@@ -148,17 +149,18 @@ export function LiveMatchScreen() {
     heard.current = visible;
     const goal = fresh.filter((e) => e.type === 'goal').at(-1);
     if (goal && fresh.length < 30) {
-      playGoal(goal.side === side);
+      playGoal(goal.side === side, (context.rivalry ?? 0) > 0);
       vibrate(goal.side === side ? [120, 60, 200] : 80);
     }
     if (fresh.some((e) => e.type === 'fulltime' || e.type === 'halftime')) playWhistle(true);
     else if (fresh.some((e) => e.type === 'kickoff' || e.type === 'penalty' || e.type === 'red')) playWhistle();
-  }, [visible, match, side]);
+  }, [visible, match, side, context]);
 
   useEffect(() => {
-    setAmbient(playing && !output);
+    // O barulho da bancada sobe com a casa cheia e com a rivalidade.
+    setAmbient(playing && !output, Math.min(2.5, 0.5 + context.crowd * 0.5 + (context.rivalry ?? 0) * 0.35));
     return () => setAmbient(false);
-  }, [playing, output]);
+  }, [playing, output, context]);
 
   const skipToEnd = () => {
     let first = true;
@@ -213,7 +215,7 @@ export function LiveMatchScreen() {
 
         {!playing ? (
           <p className="muted small center">
-            {context.tension === 2 ? 'Dérbi · ' : context.tension === 1 ? 'Jogo grande · ' : ''}
+            {context.rivalry ? `🔥 ${RIVALRY_LABELS[context.rivalry]} · ` : context.tension === 1 ? 'Jogo grande · ' : ''}
             {WEATHER_LABELS[context.weather]} · {PITCH_LABELS[context.pitch]} · {context.attendance.toLocaleString('pt-PT')} pessoas
             <br />
             Árbitro: {context.referee} ({strictnessLabel(context.strictness)})

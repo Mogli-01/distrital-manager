@@ -129,3 +129,7 @@ export * from './finance';
 export * from './market';
 export * from './scouting';
 export * from './board';
+export * from './rivalry';
+export * from './fans';
+export * from './press';
+export * from './clubHistory';

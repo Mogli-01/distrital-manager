@@ -191,7 +191,7 @@ export interface TrainingLog {
   tactical: number;
 }
 
-export type Sender = 'board' | 'player' | 'assistant' | 'league';
+export type Sender = 'board' | 'player' | 'assistant' | 'league' | 'press';
 
 /** Pedido de conversa de um jogador; `answer` é a resposta escolhida (0-2). */
 export interface Talk {
@@ -291,6 +291,9 @@ export interface SeasonSummary {
   };
   /** Campeões de cada divisão e vencedores das taças. */
   champions?: { competition: string; clubName: string }[];
+  /** Provas ganhas pelo clube do jogador. */
+  titles?: string[];
+  awards?: SeasonAwards;
 }
 
 export interface GameState {
@@ -331,6 +334,80 @@ export interface GameState {
   market: MarketState;
   scouting: ScoutingState;
   board: BoardState;
+  fans: FansState;
+  press: PressState;
+  rivalries: Rivalry[];
+  /** História de cada clube que o jogador treinou. */
+  clubHistory: Record<string, ClubHistory>;
+}
+
+// ---------------------------------------------------------------- imersão
+
+/** 0 = nenhuma; 1 = vizinhos; 2 = dérbi; 3 = o jogo do ano. */
+export type RivalryLevel = 0 | 1 | 2 | 3;
+
+export interface Rivalry {
+  clubs: [string, string];
+  intensity: 1 | 2 | 3;
+}
+
+export type TicketPolicy = 'low' | 'normal' | 'high';
+
+export interface FansState {
+  /** Humor dos adeptos (0-100). */
+  mood: number;
+  ticket: TicketPolicy;
+}
+
+export interface PressState {
+  /** Últimos resultados do clube do jogador, do mais antigo para o mais recente. */
+  run: ('V' | 'E' | 'D')[];
+  /** Tipo e título da última notícia, para não se repetirem. */
+  lastKind: string;
+  lastTitle: string;
+  /** Relação com outros clubes (-100 a 100). */
+  relations: Record<string, number>;
+  /** Última conferência de imprensa dada. */
+  conference: { fixtureId: string; year: number; provocative: number } | null;
+}
+
+export interface MatchRecord {
+  gf: number;
+  ga: number;
+  rival: string;
+  date: string;
+}
+
+export interface ClubHistory {
+  /** Jogos e golos de cada jogador desde que o treinador chegou. */
+  players: Record<string, { name: string; apps: number; goals: number }>;
+  bestWin: MatchRecord | null;
+  worstLoss: MatchRecord | null;
+  topCrowd: { people: number; rival: string; date: string } | null;
+  /** Maior série de vitórias. */
+  bestStreak: number;
+  titles: { year: number; name: string }[];
+  hall: { playerId: string; name: string; text: string; year: number }[];
+  timeline: { year: number; icon: string; text: string }[];
+  /** Jogadores que subiram da formação. */
+  academy: string[];
+}
+
+export interface AwardEntry {
+  playerId: string;
+  name: string;
+  clubId: string;
+  clubName: string;
+  position: string;
+  value: string;
+}
+
+/** Prémios da liga no fim da época. */
+export interface SeasonAwards {
+  best: AwardEntry;
+  young?: AwardEntry;
+  scorer?: AwardEntry;
+  team: AwardEntry[];
 }
 
 /** Um jogo pronto a jogar: quem joga e a seed. */

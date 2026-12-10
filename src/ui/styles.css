@@ -656,3 +656,16 @@ optgroup { font-style: normal; }
 .warnings.notice.good { background: var(--win); color: var(--white); }
 .warnings.notice.bad { background: var(--bad-bg); color: var(--bad-text); }
 .pending-note { margin: var(--sp-3) 0; color: var(--warn); font-weight: 600; }
+
+/* ---------- Parte 7C ---------- */
+.derby-tag { margin-top: var(--sp-4); text-align: center; color: var(--warn); font-weight: 700; }
+.btn.answer { flex-direction: column; align-items: flex-start; gap: var(--sp-1); margin: var(--sp-3) 0 0; text-align: left; font-weight: 500; }
+.timeline { list-style: none; margin: 0; padding: 0 0 0 var(--sp-5); border-left: 2px solid var(--line); }
+.timeline li { display: flex; gap: var(--sp-4); align-items: baseline; padding: var(--sp-4) 0; }
+.finale-hero { display: flex; flex-direction: column; align-items: center; gap: var(--sp-4); padding: var(--sp-7) 0 var(--sp-6); text-align: center; }
+.finale-hero h1 { font-size: var(--fs-3xl); line-height: 1.1; color: var(--accent); }
+.award { background: transparent; padding-left: 0; padding-right: 0; }
+.confetti { position: fixed; inset: 0; overflow: hidden; pointer-events: none; z-index: 3; }
+.confetti span { position: absolute; top: -20px; width: 8px; height: 14px; border-radius: var(--r-xs); animation: confetti 3s linear infinite; }
+@keyframes confetti { to { transform: translateY(110vh) rotate(720deg); } }
+@media (prefers-reduced-motion: reduce) { .confetti { display: none; } }

@@ -11,6 +11,8 @@ import {
   ticketPrice,
   travelCost,
 } from './economy';
+import { crowdFactor, membersFactor, TICKETS } from './fans';
+import { rivalryBetween } from './rivalry';
 import type { CompetitionState, ExpenseKey, GameState, IncomeKey, MonthLedger, StoredResult } from './types';
 
 export const MAX_LEDGER_MONTHS = 24;
@@ -84,7 +86,10 @@ export function attendance(state: GameState, homeId: string, awayId: string, see
   const rival = away ? Math.max(1, (away.reputation - home.reputation) / 40 + 1) : 1;
   const noise = 0.85 + createRng(deriveSeed(seed, 'gate')).next() * 0.3;
   const people = attendanceBase(level) * (0.5 + home.reputation / 100) * Math.min(2, rival) * noise;
-  return Math.round(Math.min(home.capacity, people));
+  // Os dérbis enchem; em casa do jogador conta o humor dos adeptos e o preço dos bilhetes.
+  const derby = 1 + 0.2 * rivalryBetween(state, homeId, awayId);
+  const fans = homeId === state.userClubId ? crowdFactor(state) : 1;
+  return Math.round(Math.min(home.capacity, people * derby * fans));
 }
 
 /** Prémio por passar uma eliminatória (Taça de Portugal muito maior que as distritais). */
@@ -112,7 +117,7 @@ export function matchMoney(
   }
   if (homeClubId === state.userClubId) {
     const people = attendance(state, homeClubId, awayClubId, seed);
-    income(state, homeClubId, 'gate', people * ticketPrice(levelOfClub(state, homeClubId)));
+    income(state, homeClubId, 'gate', Math.round(people * ticketPrice(levelOfClub(state, homeClubId)) * TICKETS[state.fans.ticket].price));
   }
   if (awayClubId === state.userClubId) expense(state, awayClubId, 'travel', travelCost(levelOfClub(state, awayClubId)));
 }
@@ -153,7 +158,7 @@ export function closeMonth(state: GameState, month: string): void {
     const level = levelOfClub(state, id);
     const revenue = revenueOf(level, club.reputation);
     const user = id === state.userClubId;
-    income(state, id, 'members', Math.round((revenue * 0.15) / 12), month);
+    income(state, id, 'members', Math.round(((revenue * 0.15) / 12) * (user ? membersFactor(state) : 1)), month);
     income(state, id, 'sponsors', Math.round((revenue * 0.45) / 12), month);
     if (!user && inSeason) income(state, id, 'gate', Math.round((revenue * 0.25) / 10), month);
     const wages = bills.get(id) ?? Math.round((revenue * aiWageRatio(state, id, revenue)) / 12);

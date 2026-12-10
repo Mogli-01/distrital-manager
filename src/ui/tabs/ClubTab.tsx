@@ -3,7 +3,8 @@ import type { Club } from '../../data/schemas';
 import { OBJECTIVE_LABELS, seasonLabel, standings } from '../../engine/season';
 import { useGameStore } from '../../store/useGameStore';
 import { useNavStore } from '../../store/useNavStore';
-import { EmptyState, money, Segmented } from '../components/common';
+import { money, Segmented } from '../components/common';
+import { FansCard, HistoryView } from './ClubHistory';
 import { BoardView, FinanceView } from './ClubFinance';
 import { Emblem } from '../components/Emblem';
 
@@ -17,7 +18,7 @@ export function ClubTab() {
   const quit = useGameStore((s) => s.quit);
   const go = useNavStore((s) => s.go);
   const [saved, setSaved] = useState(false);
-  const [view, setView] = useState<'club' | 'finance' | 'board'>('club');
+  const [view, setView] = useState<'club' | 'history' | 'finance' | 'board'>('club');
 
   const club = game.clubs[game.userClubId]!;
   const division = game.divisions[club.divisionId]!;
@@ -42,10 +43,12 @@ export function ClubTab() {
         onChange={setView}
         options={[
           { value: 'club', label: 'Resumo' },
+          { value: 'history', label: 'História' },
           { value: 'finance', label: 'Finanças' },
           { value: 'board', label: game.board.offers.length > 0 ? 'Direção •' : 'Direção' },
         ]}
       />
+      {view === 'history' && <HistoryView />}
       {view === 'finance' && <FinanceView />}
       {view === 'board' && <BoardView />}
       {view === 'club' && (
@@ -81,31 +84,7 @@ export function ClubTab() {
         </dd>
       </dl>
 
-      <h2>Histórico</h2>
-      {game.history.length === 0 ? (
-        <EmptyState icon="📖" title="A tua história começa agora">
-          No fim de cada época fica aqui o lugar em que acabaste.
-        </EmptyState>
-      ) : (
-        <ul className="list">
-          {[...game.history].reverse().map((h) => (
-            <li key={h.year} className="row static">
-              <span className="shirt small">{seasonLabel(h.year)}</span>
-              <span className="row-main">
-                <span className="row-title">
-                  {h.user.position}.º · {h.user.divisionName}
-                </span>
-                {h.user.objective && (
-                  <span className="muted small">
-                    {OBJECTIVE_LABELS[h.user.objective]}: {h.user.objectiveMet ? 'cumprido' : 'falhado'}
-                  </span>
-                )}
-              </span>
-              {h.user.objectiveMet !== undefined && <span className={`result-badge ${h.user.objectiveMet ? 'f-V' : 'f-D'}`}>{h.user.objectiveMet ? '✓' : '✕'}</span>}
-            </li>
-          ))}
-        </ul>
-      )}
+      <FansCard />
 
       <h2>Gravação</h2>
       <div className="card">
