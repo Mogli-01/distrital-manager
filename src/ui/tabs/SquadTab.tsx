@@ -6,6 +6,8 @@ import {
   clubPlayers,
   describeTraining,
   FOCUS_LABELS,
+  fold,
+  isAvailable,
   INTENSITY_LABELS,
   JUNIOR_MAX_AGE,
   MAX_SQUAD,
@@ -16,7 +18,7 @@ import {
 } from '../../engine/season';
 import { useGameStore } from '../../store/useGameStore';
 import { useNavStore } from '../../store/useNavStore';
-import { Bar, Segmented } from '../components/common';
+import { Bar, EmptyState, SearchInput, Segmented } from '../components/common';
 import { GROUP_NAMES, GROUP_OF, type PositionGroup } from '../labels';
 
 const GROUPS: PositionGroup[] = ['gk', 'def', 'mid', 'att'];
@@ -107,7 +109,9 @@ function Juniors() {
         ao plantel (se houver lugar) ou saem. {full && `O plantel está cheio (${MAX_SQUAD}).`}
       </p>
       {juniors.length === 0 ? (
-        <p className="muted">Ainda não há juniores. Os primeiros chegam no fim da época.</p>
+        <EmptyState icon="🌱" title="Ainda não há juniores">
+          Os primeiros chegam da formação no fim da época. Até lá, o treino ajuda os jovens do plantel a crescer.
+        </EmptyState>
       ) : (
         <ul className="list">
           {juniors.map((p) => (
@@ -161,6 +165,21 @@ function SquadList() {
   }, [game]);
 
   const total = groups.reduce((s, g) => s + g.players.length, 0);
+  const [query, setQuery] = useState('');
+  const [group, setGroup] = useState<PositionGroup | 'all'>('all');
+  const [filter, setFilter] = useState<'all' | 'lineup' | 'out' | 'contract'>('all');
+  const year = game.season.year + 1;
+  const matches = (p: Player) => {
+    if (query && !fold(displayName(p)).includes(fold(query).trim())) return false;
+    if (filter === 'lineup') return role.has(p.id);
+    if (filter === 'out') return !isAvailable(game, p.id);
+    if (filter === 'contract') return new Date(p.contract.expires).getFullYear() <= year;
+    return true;
+  };
+  const shown = groups
+    .filter(({ g }) => group === 'all' || g === group)
+    .map(({ g, players }) => ({ g, players: players.filter(matches) }))
+    .filter(({ players }) => players.length > 0);
 
   return (
     <div>
@@ -168,7 +187,40 @@ function SquadList() {
         {total} jogadores · <span className="role T">T</span> titular · <span className="role S">S</span> suplente ·
         geral estimado
       </p>
-      {groups.map(({ g, players }) => (
+      <SearchInput value={query} onChange={setQuery} label="Procurar jogador" />
+      <div className="filters">
+        <select className="select" value={group} onChange={(e) => setGroup(e.target.value as PositionGroup | 'all')} aria-label="Posição">
+          <option value="all">Todas as posições</option>
+          {GROUPS.map((g) => (
+            <option key={g} value={g}>
+              {GROUP_NAMES[g]}
+            </option>
+          ))}
+        </select>
+        <select className="select" value={filter} onChange={(e) => setFilter(e.target.value as typeof filter)} aria-label="Mostrar">
+          <option value="all">Todos</option>
+          <option value="lineup">Convocados</option>
+          <option value="out">Lesionados e castigados</option>
+          <option value="contract">Contrato a acabar</option>
+        </select>
+      </div>
+      {shown.length === 0 && (
+        <EmptyState
+          icon="🔍"
+          title="Nenhum jogador encontrado"
+          action={{
+            label: 'Limpar filtros',
+            onClick: () => {
+              setQuery('');
+              setGroup('all');
+              setFilter('all');
+            },
+          }}
+        >
+          {filter === 'out' ? 'Boas notícias: não tens ninguém lesionado nem castigado.' : 'Experimenta outro nome ou menos filtros.'}
+        </EmptyState>
+      )}
+      {shown.map(({ g, players }) => (
         <div key={g}>
           <h2>
             {GROUP_NAMES[g]} ({players.length})

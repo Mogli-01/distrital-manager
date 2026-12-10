@@ -1,6 +1,9 @@
 import { calculateOverall } from '../../data/schemas';
 import { ATTRIBUTE_GROUPS } from '../../engine/constants';
 import { displayName } from '../../engine/match/engine';
+import { radarAxes } from '../../engine/overall';
+import { Radar } from '../components/charts';
+import { Emblem } from '../components/Emblem';
 import {
   attributeRange,
   averageRating,
@@ -49,7 +52,7 @@ export function PlayerSheet({ playerId }: { playerId: string }) {
       <Header
         title={
           <>
-            <span className="muted">{p.number}</span> {displayName(p)}
+            {club && <Emblem club={club} size={24} />} <span className="muted">{p.number}</span> {displayName(p)}
           </>
         }
         subtitle={`${POSITION_NAMES[p.position]} · ${club?.shortName ?? 'Sem clube'}${junior ? ' (juniores)' : ''}`}
@@ -151,6 +154,14 @@ export function PlayerSheet({ playerId }: { playerId: string }) {
         <Stat label="Amarelos" value={st?.yellows ?? 0} />
         <Stat label="Nota" value={averageRating(game, p.id) ?? '—'} />
       </div>
+
+      <h2>Perfil</h2>
+      <Radar
+        axes={radarAxes(p.position, (key) => {
+          const [lo, hi] = exact ? [p.attributes[key], p.attributes[key]] : attributeRange(game, p, key);
+          return (lo + hi) / 2;
+        })}
+      />
 
       {groups.map((g) => (
         <div key={g}>

@@ -153,6 +153,8 @@ export interface MatchEvent {
   zone: BallZone;
   /** Posições aproximadas de quem está em campo. */
   positions: PlayerPosition[];
+  /** Toques na bola já dados nesse minuto quando aconteceu (para a repetição em 2D). */
+  touch: number;
   /** Toques que levaram ao lance (remates e golos). */
   play?: Touch[];
   /** Como foi o golo. Num autogolo, `playerId` é quem marcou na própria baliza. */

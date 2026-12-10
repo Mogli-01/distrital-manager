@@ -3,6 +3,8 @@
 import { create } from 'zustand';
 
 export type MatchSpeed = 1 | 2 | 4;
+/** Jogo em 2D completo, só os lances importantes, ou só o relato. */
+export type MatchView = 'full' | 'key' | 'text';
 
 export interface Settings {
   /** "Continuar" abre o jogo ao vivo (senão simula logo). */
@@ -10,10 +12,21 @@ export interface Settings {
   matchSpeed: MatchSpeed;
   /** No jogo ao vivo, o adjunto faz as substituições por cansaço. */
   assistantSubs: boolean;
+  matchView: MatchView;
+  sounds: boolean;
+  vibration: boolean;
 }
 
 const KEY = 'distrital-manager:settings';
-const DEFAULTS: Settings = { liveMatches: true, matchSpeed: 2, assistantSubs: true };
+const calm = typeof matchMedia !== 'undefined' && matchMedia('(prefers-reduced-motion: reduce)').matches;
+const DEFAULTS: Settings = {
+  liveMatches: true,
+  matchSpeed: 2,
+  assistantSubs: true,
+  matchView: calm ? 'text' : 'full',
+  sounds: false,
+  vibration: false,
+};
 
 function read(): Settings {
   try {
@@ -32,9 +45,9 @@ export const useSettingsStore = create<SettingsStore>((set, get) => ({
   ...read(),
   update: (patch) => {
     set(patch);
-    const { liveMatches, matchSpeed, assistantSubs } = get();
+    const { update: _update, ...settings } = get();
     try {
-      localStorage.setItem(KEY, JSON.stringify({ liveMatches, matchSpeed, assistantSubs }));
+      localStorage.setItem(KEY, JSON.stringify(settings));
     } catch {
       // Sem localStorage (modo privado): as definições valem só nesta sessão.
     }

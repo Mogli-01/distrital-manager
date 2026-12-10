@@ -13,18 +13,32 @@ import {
   type MatchState,
 } from '../../engine/match/engine';
 import { PITCH_LABELS, strictnessLabel, WEATHER_LABELS } from '../../engine/match/context';
-import { shotMap } from '../../engine/match/pitch';
+import { minuteReplay, type ReplayKey } from '../../engine/match/replay';
 import type { Intervention, MatchEvent, MatchOutput, Side, Tactic, TeamStats } from '../../engine/match/types';
 import { buildMatchInput, matchContext } from '../../engine/season';
 import { useGameStore } from '../../store/useGameStore';
 import { useNavStore } from '../../store/useNavStore';
-import { useSettingsStore, type MatchSpeed } from '../../store/useSettingsStore';
+import { useSettingsStore, type MatchSpeed, type MatchView } from '../../store/useSettingsStore';
 import { Bar, Segmented } from '../components/common';
+import { ShotMapChart, XgChart } from '../components/charts';
 import { Emblem } from '../components/Emblem';
+import { MatchPitch } from '../components/MatchPitch';
+import { playGoal, playWhistle, setAmbient, vibrate } from '../feedback';
+import { MATCH_VIEWS } from './SettingsScreen';
 import { TacticOptions } from '../components/TacticOptions';
 
-/** Milissegundos por minuto de jogo a 1x (90 minutos ≈ 1 minuto e meio). */
+/** Milissegundos por minuto de jogo a 1x: só texto, e minutos sem lances no modo "só lances". */
 const MS_PER_MINUTE = 1000;
+const MS_QUIET_MINUTE = 180;
+
+/** Um minuto já simulado que ainda se está a mostrar. */
+interface Turn {
+  /** Passos do campo 2D; null = só esperar `delay`. */
+  keys: ReplayKey[] | null;
+  delay: number;
+  /** Pausa no fim do minuto (intervalo, lesão). */
+  pause: boolean;
+}
 const MAX_FEED = 80;
 
 const ICONS: Partial<Record<MatchEvent['type'], string>> = {
@@ -45,8 +59,9 @@ const ICONS: Partial<Record<MatchEvent['type'], string>> = {
 };
 
 /** Últimos eventos, do mais recente para o mais antigo, com o índice como chave estável. */
-const feedOf = (m: MatchState) =>
+const feedOf = (m: MatchState, visible: number) =>
   m.events
+    .slice(0, visible)
     .map((e, i) => ({ e, i }))
     .slice(-MAX_FEED)
     .reverse();
@@ -58,7 +73,7 @@ export function LiveMatchScreen() {
   const setup = useGameStore((s) => s.live)!;
   const finishLive = useGameStore((s) => s.finishLive);
   const setTab = useNavStore((s) => s.setTab);
-  const { matchSpeed, assistantSubs, update: updateSettings } = useSettingsStore();
+  const { matchSpeed, assistantSubs, matchView, update: updateSettings } = useSettingsStore();
 
   const side: Side = setup.fixture.homeClubId === game.userClubId ? 'home' : 'away';
   const matchRef = useRef<MatchState | null>(null);
@@ -77,10 +92,27 @@ export function LiveMatchScreen() {
   const [pending, setPending] = useState<Intervention[]>([]);
   const pendingRef = useRef<Intervention[]>([]);
   pendingRef.current = pending;
-  const [, force] = useState(0);
+  /** Eventos já mostrados: o motor vai um minuto à frente do campo 2D. */
+  const [visible, setVisible] = useState(match.events.length);
+  const [turn, setTurn] = useState<Turn | null>(null);
+  const turnRef = useRef<Turn | null>(null);
 
-  const step = useCallback(() => {
-    if (match.finished) return;
+  const endTurn = useCallback(() => {
+    const t = turnRef.current;
+    if (!t) return;
+    turnRef.current = null;
+    setTurn(null);
+    setVisible(match.events.length);
+    if (t.pause) setPlaying(false);
+    if (match.finished) {
+      setPlaying(false);
+      setOutput(finishMatch(match));
+    }
+  }, [match]);
+
+  const beginTurn = useCallback(() => {
+    if (turnRef.current || match.finished) return;
+    const from = match.events.length;
     let events: MatchEvent[];
     try {
       events = stepMatch(match, pendingRef.current);
@@ -89,19 +121,44 @@ export function LiveMatchScreen() {
     }
     if (pendingRef.current.length) setPending([]);
     const userHurt = events.some((e) => e.type === 'injury' && e.side === side) && !assistantSubs;
-    if (events.some((e) => e.type === 'halftime' || e.type === 'extraTime') || userHurt) setPlaying(false);
-    if (match.finished) {
-      setPlaying(false);
-      setOutput(finishMatch(match));
-    }
-    force((n) => n + 1);
-  }, [match, side, assistantSubs]);
+    const keys = matchView === 'text' ? [] : minuteReplay(match, from, matchView);
+    const next: Turn = {
+      keys: keys.length > 0 ? keys : null,
+      delay: matchView === 'text' ? MS_PER_MINUTE : MS_QUIET_MINUTE,
+      pause: userHurt || events.some((e) => e.type === 'halftime' || e.type === 'extraTime'),
+    };
+    turnRef.current = next;
+    setTurn(next);
+  }, [match, side, assistantSubs, matchView]);
 
   useEffect(() => {
-    if (!playing || output) return;
-    const id = setInterval(step, MS_PER_MINUTE / speed);
-    return () => clearInterval(id);
-  }, [playing, speed, step, output]);
+    if (playing && !turn && !output) beginTurn();
+  }, [playing, turn, output, beginTurn]);
+
+  useEffect(() => {
+    if (!playing || !turn || turn.keys) return;
+    const id = setTimeout(endTurn, turn.delay / speed);
+    return () => clearTimeout(id);
+  }, [playing, turn, speed, endTurn]);
+
+  // Som e vibração dos eventos acabados de mostrar.
+  const heard = useRef(visible);
+  useEffect(() => {
+    const fresh = match.events.slice(heard.current, visible);
+    heard.current = visible;
+    const goal = fresh.filter((e) => e.type === 'goal').at(-1);
+    if (goal && fresh.length < 30) {
+      playGoal(goal.side === side);
+      vibrate(goal.side === side ? [120, 60, 200] : 80);
+    }
+    if (fresh.some((e) => e.type === 'fulltime' || e.type === 'halftime')) playWhistle(true);
+    else if (fresh.some((e) => e.type === 'kickoff' || e.type === 'penalty' || e.type === 'red')) playWhistle();
+  }, [visible, match, side]);
+
+  useEffect(() => {
+    setAmbient(playing && !output);
+    return () => setAmbient(false);
+  }, [playing, output]);
 
   const skipToEnd = () => {
     let first = true;
@@ -113,14 +170,16 @@ export function LiveMatchScreen() {
       }
       first = false;
     }
+    turnRef.current = null;
+    setTurn(null);
     setPending([]);
     setPlaying(false);
+    setVisible(match.events.length);
     setOutput(finishMatch(match));
   };
 
-  const home = liveTeam(match, 'home');
-  const away = liveTeam(match, 'away');
-  const clock = match.finished ? 'Final' : match.step === 0 ? "0'" : (() => {
+  const goalsOf = (which: Side) => match.events.slice(0, visible).filter((e) => e.type === 'goal' && e.side === which).length;
+  const clock = output ? 'Final' : match.step === 0 ? "0'" : (() => {
     const c = currentClock(match);
     return clockText(c.minute, c.extra);
   })();
@@ -137,9 +196,9 @@ export function LiveMatchScreen() {
           </span>
           <span className="sb-score">
             <strong>
-              {home.goals} – {away.goals}
+              {goalsOf('home')} – {goalsOf('away')}
             </strong>
-            {match.shootout && (
+            {output && match.shootout && (
               <span className="small">
                 g.p. {match.shootout.home}-{match.shootout.away}
               </span>
@@ -152,7 +211,7 @@ export function LiveMatchScreen() {
           </span>
         </div>
 
-        {match.step === 0 || !playing ? (
+        {!playing ? (
           <p className="muted small center">
             {context.tension === 2 ? 'Dérbi · ' : context.tension === 1 ? 'Jogo grande · ' : ''}
             {WEATHER_LABELS[context.weather]} · {PITCH_LABELS[context.pitch]} · {context.attendance.toLocaleString('pt-PT')} pessoas
@@ -185,6 +244,32 @@ export function LiveMatchScreen() {
         )}
       </div>
 
+      {!output && (
+        <>
+          {matchView !== 'text' && (
+            <MatchPitch
+              match={match}
+              home={homeClub}
+              away={awayClub}
+              keys={turn?.keys ?? null}
+              playing={playing}
+              speed={speed}
+              onEvent={(i) => setVisible((v) => Math.max(v, i + 1))}
+              onDone={endTurn}
+            />
+          )}
+          <Segmented<MatchView>
+            label="Como ver o jogo"
+            value={matchView}
+            options={MATCH_VIEWS}
+            onChange={(v) => {
+              endTurn();
+              updateSettings({ matchView: v });
+            }}
+          />
+        </>
+      )}
+
       {!playing && !output && (
         <PausePanel
           match={match}
@@ -212,7 +297,7 @@ export function LiveMatchScreen() {
 
       <h2>Relato</h2>
       <ul className="feed">
-        {feedOf(match).map(({ e, i }) => (
+        {feedOf(match, visible).map(({ e, i }) => (
           <li key={i} className={`ev ev-${e.type} ${e.side === side ? 'mine' : e.side ? 'theirs' : ''}`}>
             <span className="ev-min">{clockText(e.minute, e.extra)}</span>
             <span className="ev-icon" aria-hidden>
@@ -382,26 +467,6 @@ const STAT_ROWS: { label: string; value: (t: TeamStats) => string | number }[] =
   { label: 'Vermelhos', value: (t) => t.reds },
 ];
 
-/** Remates por zona: cada equipa ataca para a direita. */
-function ShotMap({ output, side, name }: { output: MatchOutput; side: Side; name: string }) {
-  const map = shotMap(output.shots, side);
-  return (
-    <div>
-      <p className="muted small">{name} →</p>
-      <div className="shot-map" role="img" aria-label={`Remates do ${name} por zona`}>
-        {map.flatMap((row, r) =>
-          row.map((c, i) => (
-            <span key={`${r}-${i}`} className={c.goals ? 'goal' : c.shots ? 'shot' : ''}>
-              {c.shots || ''}
-              {c.goals ? ` (${c.goals}⚽)` : ''}
-            </span>
-          )),
-        )}
-      </div>
-    </div>
-  );
-}
-
 function MatchReport({
   output,
   match,
@@ -427,9 +492,11 @@ function MatchReport({
 
   return (
     <div className="card report">
-      <button className="btn primary big-continue" onClick={onContinue}>
-        Continuar
-      </button>
+      <div className="continue-bar at-bottom">
+        <button className="btn primary continue-btn" onClick={onContinue}>
+          Continuar
+        </button>
+      </div>
       {motm && (
         <p className="center">
           Melhor em campo: <strong>{name(match, motm.id)}</strong> ({motm.rating.toFixed(1)})
@@ -458,10 +525,9 @@ function MatchReport({
         </tbody>
       </table>
       <h2>Mapa de remates</h2>
-      <div className="shot-maps">
-        <ShotMap output={output} side="home" name={homeName} />
-        <ShotMap output={output} side="away" name={awayName} />
-      </div>
+      <ShotMapChart shots={output.shots} names={{ home: homeName, away: awayName }} />
+      <h2>Golos esperados ao longo do jogo</h2>
+      <XgChart shots={output.shots} names={{ home: homeName, away: awayName }} minutes={output.extraTime ? 120 : 90} />
       <h2>Notas</h2>
       <div className="ratings">
         {(['home', 'away'] as const).map((s) => (

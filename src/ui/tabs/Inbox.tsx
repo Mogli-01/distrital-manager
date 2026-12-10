@@ -2,7 +2,7 @@ import { useState } from 'react';
 import { SENDER_LABELS, TALK_OPTIONS, type InboxMessage, type Sender } from '../../engine/season';
 import { useGameStore } from '../../store/useGameStore';
 import { useNavStore } from '../../store/useNavStore';
-import { dateLabel, Segmented } from '../components/common';
+import { dateLabel, EmptyState, Segmented } from '../components/common';
 
 export const SENDER_ICONS: Record<Sender, string> = {
   board: '🏛',
@@ -44,7 +44,13 @@ export function Inbox() {
       <h2>Mensagens</h2>
       <Segmented value={filter} options={FILTERS} onChange={setFilter} label="Filtrar mensagens" />
       {messages.length === 0 ? (
-        <p className="muted">Sem mensagens.</p>
+        <EmptyState
+          icon="✉"
+          title="Sem mensagens"
+          action={filter !== 'all' ? { label: 'Ver todas', onClick: () => setFilter('all') } : undefined}
+        >
+          A direção, o adjunto e os jogadores escrevem-te depois dos jogos.
+        </EmptyState>
       ) : (
         <ul className="inbox">
           {messages.map((m) => (

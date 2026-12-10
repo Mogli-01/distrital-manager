@@ -31,6 +31,7 @@ export function StartScreen() {
       <ErrorBanner />
 
       <nav className="menu">
+        {slots === null && <p className="muted small center">A procurar gravações…</p>}
         {latest && (
           <button
             className="btn primary big"

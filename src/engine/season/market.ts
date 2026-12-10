@@ -70,6 +70,8 @@ export function askingPrice(state: GameState, p: Player): number {
 }
 
 export interface MarketFilters {
+  /** Parte do nome (sem ligar a acentos nem maiúsculas). */
+  name?: string;
   position?: Position | null;
   minAge?: number;
   maxAge?: number;
@@ -91,13 +93,18 @@ export interface MarketRow {
 }
 
 /** Pesquisa de jogadores de outros clubes (com plantel) e livres. */
+/** Minúsculas e sem acentos, para pesquisar nomes. */
+export const fold = (text: string) => text.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase();
+
 export function searchPlayers(state: GameState, f: MarketFilters = {}, limit = 60): MarketRow[] {
   const pool = [
     ...Object.values(state.market.freeAgents),
     ...(f.onlyFree ? [] : Object.values(state.players).filter((p) => p.clubId !== state.userClubId && !p.loan)),
   ];
   const rows: MarketRow[] = [];
+  const query = fold(f.name ?? '').trim();
   for (const p of pool) {
+    if (query && !fold(p.name).includes(query)) continue;
     if (f.position && p.position !== f.position && !p.secondaryPositions.includes(f.position)) continue;
     if (f.minAge !== undefined && p.age < f.minAge) continue;
     if (f.maxAge !== undefined && p.age > f.maxAge) continue;

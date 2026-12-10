@@ -84,3 +84,35 @@ export const money = (v: number) => {
   if (a >= 10_000) return `${sign}${Math.round(a / 1000).toLocaleString('pt-PT')} mil €`;
   return `${sign}${Math.round(a).toLocaleString('pt-PT')} €`;
 };
+
+/** Ecrã ou lista sem nada: explica porquê e o que fazer a seguir. */
+export function EmptyState({ icon, title, children, action }: { icon: string; title: string; children?: ReactNode; action?: { label: string; onClick: () => void } }) {
+  return (
+    <div className="empty-state">
+      <span className="empty-icon" aria-hidden>
+        {icon}
+      </span>
+      <strong>{title}</strong>
+      {children && <p className="muted small">{children}</p>}
+      {action && (
+        <button className="btn" onClick={action.onClick}>
+          {action.label}
+        </button>
+      )}
+    </div>
+  );
+}
+
+export function SearchInput({ value, onChange, label }: { value: string; onChange: (v: string) => void; label: string }) {
+  return (
+    <input
+      className="select search"
+      type="search"
+      value={value}
+      placeholder={label}
+      aria-label={label}
+      autoComplete="off"
+      onChange={(e) => onChange(e.target.value)}
+    />
+  );
+}

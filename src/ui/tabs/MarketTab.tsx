@@ -25,7 +25,7 @@ import {
 } from '../../engine/season';
 import { useGameStore } from '../../store/useGameStore';
 import { useNavStore } from '../../store/useNavStore';
-import { dateLabel, money, Segmented } from '../components/common';
+import { dateLabel, EmptyState, money, SearchInput, Segmented } from '../components/common';
 import { Emblem } from '../components/Emblem';
 
 type View = 'search' | 'deal' | 'offers' | 'scout';
@@ -50,7 +50,7 @@ export function MarketTab() {
         ]}
       />
       {view === 'search' && <Search />}
-      {view === 'deal' && <DealView />}
+      {view === 'deal' && <DealView onSearch={() => setView('search')} />}
       {view === 'offers' && <Offers />}
       {view === 'scout' && <Scouting />}
     </section>
@@ -105,12 +105,16 @@ const AGES: { value: string; label: string; min?: number; max?: number }[] = [
 function Search() {
   const game = useGameStore((s) => s.game)!;
   const openPlayer = useNavStore((s) => s.openPlayer);
+  const [name, setName] = useState('');
+  const [listed, setListed] = useState(false);
   const [position, setPosition] = useState<Position | ''>('');
   const [age, setAge] = useState('any');
   const [minOverall, setMinOverall] = useState(0);
   const [price, setPrice] = useState('any');
   const a = AGES.find((x) => x.value === age)!;
   const filters: MarketFilters = {
+    name,
+    onlyListed: listed,
     position: position || null,
     minAge: a.min,
     maxAge: a.max,
@@ -121,6 +125,7 @@ function Search() {
 
   return (
     <>
+      <SearchInput value={name} onChange={setName} label="Procurar por nome" />
       <div className="filters">
         <select className="select" value={position} onChange={(e) => setPosition(e.target.value as Position | '')} aria-label="Posição">
           <option value="">Todas as posições</option>
@@ -152,15 +157,37 @@ function Search() {
           ))}
         </select>
       </div>
+      <label className="check">
+        <input type="checkbox" checked={listed} onChange={(e) => setListed(e.target.checked)} /> Só livres ou à venda
+      </label>
       <p className="muted small">
         Só aparecem jogadores livres e dos clubes da tua zona. O geral de quem não foi observado é um intervalo.
       </p>
-      {rows.length === 0 && <p className="muted">Nenhum jogador com estes filtros.</p>}
+      {rows.length === 0 && (
+        <EmptyState
+          icon="🔍"
+          title="Nenhum jogador com estes filtros"
+          action={{
+            label: 'Limpar filtros',
+            onClick: () => {
+              setName('');
+              setListed(false);
+              setPosition('');
+              setAge('any');
+              setMinOverall(0);
+              setPrice('any');
+            },
+          }}
+        >
+          Experimenta um preço mais alto ou outra posição.
+        </EmptyState>
+      )}
       <ul className="list compact">
         {rows.map((r) => (
           <li key={r.player.id}>
             <button className="row" onClick={() => openPlayer(r.player.id)}>
               <span className="shirt">{r.player.position}</span>
+              {game.clubs[r.player.clubId] && <Emblem club={game.clubs[r.player.clubId]!} size={24} />}
               <span className="row-main">
                 <span className="row-title">{displayName(r.player)}</span>
                 <span className="muted small">
@@ -182,16 +209,15 @@ function Search() {
 
 // ---------------------------------------------------------------- negociação
 
-function DealView() {
+function DealView({ onSearch }: { onSearch: () => void }) {
   const game = useGameStore((s) => s.game)!;
   const openPlayer = useNavStore((s) => s.openPlayer);
   const deal = game.market.deal;
   if (!deal) {
     return (
-      <p className="muted">
-        Não há negociações em curso. Procura um jogador e abre a ficha dele para fazer uma proposta, ou renova um contrato a partir
-        da ficha de um jogador teu.
-      </p>
+      <EmptyState icon="🤝" title="Não há negociações em curso" action={{ label: 'Procurar jogadores', onClick: onSearch }}>
+        Abre a ficha de um jogador para fazer uma proposta, ou renova contrato a partir da ficha de um jogador teu.
+      </EmptyState>
     );
   }
   const p = findPlayer(game, deal.playerId);
@@ -393,7 +419,9 @@ function Scouting() {
         Observações em curso ({assignments.length}/{scoutCapacity(game)})
       </h2>
       {assignments.length === 0 && (
-        <p className="muted small">Abre a ficha de um jogador de outro clube e carrega em «Observar».</p>
+        <EmptyState icon="🔭" title="Ninguém está a ser observado">
+          Em Procurar, abre a ficha de um jogador de outro clube e carrega em «Observar».
+        </EmptyState>
       )}
       <ul className="list compact">
         {assignments.map((a) => {

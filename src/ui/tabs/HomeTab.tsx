@@ -6,7 +6,6 @@ import {
   opponentReport,
   seasonLabel,
   standings,
-  teamSheet,
   userCalendar,
   userFixture,
   userNextFixture,
@@ -25,11 +24,9 @@ export function HomeTab() {
   const game = useGameStore((s) => s.game)!;
   const busy = useGameStore((s) => s.busy);
   const playNextRound = useGameStore((s) => s.playNextRound);
-  const nextSeason = useGameStore((s) => s.nextSeason);
   const startLive = useGameStore((s) => s.startLive);
   const lastSummary = useGameStore((s) => s.lastSummary);
   const liveMatches = useSettingsStore((s) => s.liveMatches);
-  const setTab = useNavStore((s) => s.setTab);
   const openInbox = useNavStore((s) => s.openInbox);
   const pendingTalks = game.inbox.filter((m) => m.talk && m.talk.answer === null);
 
@@ -37,23 +34,6 @@ export function HomeTab() {
   const upcoming = useMemo(() => userNextFixture(game), [game]);
   const table = useMemo(() => standings(game, game.clubs[game.userClubId]!.divisionId), [game]);
   const position = table.findIndex((r) => r.clubId === game.userClubId) + 1;
-  const replaced = useMemo(() => teamSheet(game, game.userClubId).replaced, [game]);
-
-  const onContinue = () => {
-    if (game.season.finished) return void nextSeason();
-    if (next && liveMatches) return startLive();
-    void playNextRound();
-  };
-
-  const mainLabel = game.season.finished
-    ? `Começar época ${seasonLabel(game.season.year + 1)}`
-    : busy
-      ? 'A jogar…'
-      : next
-        ? 'Continuar'
-        : upcoming
-          ? 'Avançar até ao próximo jogo'
-          : 'Avançar até ao fim da época';
 
   return (
     <section>
@@ -78,22 +58,6 @@ export function HomeTab() {
         </div>
       )}
 
-      {replaced.length > 0 && !game.season.finished && (
-        <p className="warnings">
-          {replaced.map((id) => displayName(game.players[id]!)).join(', ')}{' '}
-          {replaced.length > 1 ? 'não podem' : 'não pode'} jogar: o adjunto escolhe quem entra.{' '}
-          <button className="link" onClick={() => setTab('tactics')}>
-            Ver táticas
-          </button>
-        </p>
-      )}
-
-      <button className="btn primary big-continue" disabled={busy} onClick={onContinue}>
-        {mainLabel}
-        {!game.season.finished && next && !busy && (
-          <span className="small">{liveMatches ? 'jogo ao vivo' : 'só o resultado'}</span>
-        )}
-      </button>
       {!game.season.finished && next && (
         <button
           className="btn ghost wide"

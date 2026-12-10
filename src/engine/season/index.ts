@@ -41,7 +41,8 @@ export {
   type NewGameWorld,
   type PlayedMatch,
 } from './game';
-export { leaders, averageRating, divisionQuality, type PlayerStatLine } from './stats';
+export { matchReadiness, type ReadinessIssue } from './readiness';
+export { leaders, positionHistory, averageRating, divisionQuality, type PlayerStatLine } from './stats';
 export { SAVE_VERSION, MIGRATIONS, migrateSave, serializeGame, SaveError, type Migration } from './save';
 export { OBJECTIVE_LABELS, objectiveFor, objectiveMet } from './objectives';
 export {

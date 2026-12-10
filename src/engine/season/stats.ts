@@ -1,7 +1,8 @@
 // Estatísticas da época: marcadores, assistências, cartões, notas.
 
 import { overallFor } from '../overall';
-import type { GameState } from './types';
+import { standingsOf } from './competitions';
+import type { CompetitionState, GameState } from './types';
 
 export interface PlayerStatLine {
   playerId: string;
@@ -63,4 +64,19 @@ export function divisionQuality(state: GameState, divisionId: string, perClub = 
     }
   }
   return n > 0 ? Math.round((sum / n) * 10) / 10 : 0;
+}
+
+/** Lugar de um clube na tabela no fim de cada jornada já jogada de uma liga. */
+export function positionHistory(state: GameState, comp: CompetitionState, clubId: string): number[] {
+  const rounds = [...new Set(comp.fixtures.map((f) => f.round))].sort((a, b) => a - b);
+  const out: number[] = [];
+  for (const round of rounds) {
+    const inRound = comp.fixtures.filter((f) => f.round === round);
+    if (!inRound.some((f) => comp.results[f.id])) break;
+    const fixtures = comp.fixtures.filter((f) => f.round <= round);
+    const place = standingsOf(state, { ...comp, fixtures }).findIndex((r) => r.clubId === clubId);
+    if (place < 0) return [];
+    out.push(place + 1);
+  }
+  return out;
 }
