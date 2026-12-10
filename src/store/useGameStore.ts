@@ -92,6 +92,14 @@ interface GameStore {
   exportFile: () => void;
   quit: () => void;
   clearError: () => void;
+  /** Aviso que fica no ecrã mesmo que o painel que o deu se feche. */
+  notice: Notice | null;
+  notify: (notice: Notice | null) => void;
+}
+
+export interface Notice {
+  tone: 'good' | 'bad';
+  text: string;
 }
 
 const message = (e: unknown) => (e instanceof Error ? e.message : String(e));
@@ -119,6 +127,8 @@ export const useGameStore = create<GameStore>((set, get) => {
     lastMatch: null,
     lastSummary: null,
     error: null,
+    notice: null,
+    notify: (notice) => set({ notice }),
     busy: false,
     live: null,
     managerDraft: '',
@@ -150,7 +160,7 @@ export const useGameStore = create<GameStore>((set, get) => {
 
     playNextRound: async (userOutput) => {
       if (get().busy) return;
-      set({ busy: true });
+      set({ busy: true, notice: null });
       await yieldToBrowser();
       await update((g) => {
         // Se o jogador não joga no próximo dia, avança até ao seu próximo jogo.
