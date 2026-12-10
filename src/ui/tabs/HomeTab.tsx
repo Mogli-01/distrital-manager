@@ -4,6 +4,10 @@ import {
   fixtureLabel,
   OBJECTIVE_LABELS,
   opponentReport,
+  relationWith,
+  RIVALRY_LABELS,
+  rivalryBetween,
+  tensionOf,
   seasonLabel,
   standings,
   userCalendar,
@@ -17,6 +21,7 @@ import { useGameStore } from '../../store/useGameStore';
 import { useNavStore } from '../../store/useNavStore';
 import { useSettingsStore } from '../../store/useSettingsStore';
 import { dateLabel } from '../components/common';
+import { Conference } from '../components/Conference';
 import { Emblem } from '../components/Emblem';
 import { MessageItem } from './Inbox';
 
@@ -32,6 +37,7 @@ export function HomeTab() {
 
   const next = userFixture(game);
   const upcoming = useMemo(() => userNextFixture(game), [game]);
+  const big = useMemo(() => !!next && tensionOf(game, next) > 0, [game, next]);
   const table = useMemo(() => standings(game, game.clubs[game.userClubId]!.divisionId), [game]);
   const position = table.findIndex((r) => r.clubId === game.userClubId) + 1;
 
@@ -51,7 +57,10 @@ export function HomeTab() {
           </p>
         </div>
       ) : upcoming ? (
-        <NextMatchCard game={game} setup={upcoming} today={!!next} />
+        <>
+          <NextMatchCard game={game} setup={upcoming} today={!!next} />
+          {next && big && <Conference key={next.fixture.id} setup={next} />}
+        </>
       ) : (
         <div className="card">
           <p>A tua equipa já não tem jogos esta época. Faltam jogos de outras provas.</p>
@@ -104,6 +113,8 @@ export function HomeTab() {
 function NextMatchCard({ game, setup, today }: { game: GameState; setup: FixtureSetup; today: boolean }) {
   const f = setup.fixture;
   const home = f.homeClubId === game.userClubId;
+  const rivalry = rivalryBetween(game, f.homeClubId, f.awayClubId);
+  const relation = relationWith(game, home ? f.awayClubId : f.homeClubId);
   return (
     <div className="card">
       <p className="muted small">
@@ -115,6 +126,12 @@ function NextMatchCard({ game, setup, today }: { game: GameState; setup: Fixture
         {setup.knockout ? ' · eliminatória (prolongamento e penáltis se houver empate)' : ''}
       </p>
       <Fixture game={game} home={f.homeClubId} away={f.awayClubId} />
+      {rivalry > 0 && (
+        <p className="derby-tag">
+          🔥 {RIVALRY_LABELS[rivalry]}
+          {relation < 0 ? ' · relações tremidas' : ''}
+        </p>
+      )}
     </div>
   );
 }

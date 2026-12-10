@@ -141,7 +141,7 @@ describe('época', () => {
 
   it('3 épocas: subidas e descidas certas e a divisão fica sempre com 16 equipas', () => {
     // Com esta seed o clube do jogador fica 3 épocas na mesma divisão.
-    const state = fresh(4);
+    const state = fresh(8);
     for (let i = 0; i < 3; i++) {
       playRestOfSeason(state);
       const before = standings(state, 'af-setubal-1div').map((r) => r.clubId);

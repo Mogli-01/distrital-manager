@@ -16,6 +16,10 @@ import type { MatchInput, MatchOutput, TeamInput } from '../match/types';
 import { SAVE_VERSION } from './save';
 import { cleanSetPieces, squadIndex, teamSheet, type SquadIndex } from './lineupEdit';
 import { OBJECTIVE_LABELS, objectiveFor, objectiveMet } from './objectives';
+import { recordArrival, recordGraduate, recordSeason, seasonAwards } from './clubHistory';
+import { emptyFans } from './fans';
+import { userMatchAftermath } from './immersion';
+import { emptyPress } from './press';
 import { addMessage } from './inbox';
 import { boardAfterMatch, boardMonth, boardSeasonEnd, emptyBoard, takeJob } from './board';
 import { closeMonthsUntil, emptyFinance, initBalances, leaguePrizes, matchMoney, setBudget, settleAiBalances } from './finance';
@@ -72,6 +76,7 @@ import type {
   GameState,
   PlayerSeasonStats,
   PlayerStatus,
+  Rivalry,
   SeasonSummary,
   StoredResult,
 } from './types';
@@ -98,6 +103,7 @@ export interface NewGameWorld {
   cups?: Cup[];
   clubs: Club[];
   playersByClub: Record<string, Player[]>;
+  rivalries?: Rivalry[];
 }
 
 export interface NewGameOptions {
@@ -154,6 +160,10 @@ export function newGame({ world, userClubId, managerName, seed }: NewGameOptions
     market: emptyMarket(),
     scouting: emptyScouting(),
     board: emptyBoard(),
+    fans: emptyFans(),
+    press: emptyPress(),
+    rivalries: structuredClone(world.rivalries ?? []),
+    clubHistory: {},
   };
   for (const club of world.clubs) {
     const players = world.playersByClub[club.id];
@@ -168,6 +178,7 @@ export function newGame({ world, userClubId, managerName, seed }: NewGameOptions
   refreshFreeAgents(state);
   setBudget(state);
   aiOffersForUser(state, `${state.season.year}-07-15`);
+  recordArrival(state);
   const club = state.clubs[userClubId]!;
   addMessage(state, 'board', `Bem-vindo ao ${club.name}, ${state.managerName}!`, {
     body: `A direção confia em ti para a época ${seasonLabel(state.season.year)}. Objetivo: ${OBJECTIVE_LABELS[state.season.objective].toLowerCase()}.`,
@@ -607,6 +618,7 @@ export function playDay(state: GameState, userOutput?: MatchOutput): PlayedMatch
     const { homeClubId, awayClubId } = m.setup.fixture;
     applyMatchMorale(state, homeClubId, awayClubId, m.output, index);
     if (involves(m.setup.fixture, state.userClubId)) updateDressingRoom(state, m.output);
+    if (involves(m.setup.fixture, state.userClubId)) userMatchAftermath(state, m.setup, m.result, m.output);
   }
   for (const [compId, matches] of byComp) {
     const comp = comps.get(compId)!;
@@ -833,6 +845,7 @@ export function promoteJunior(state: GameState, id: string): void {
   if (clubPlayers(state, state.userClubId).length >= MAX_SQUAD) throw new Error(`O plantel já tem ${MAX_SQUAD} jogadores`);
   const taken = new Set(clubPlayers(state, state.userClubId).map((x) => x.number));
   delete state.juniors[id];
+  recordGraduate(state, id);
   addPlayers(state, [{ ...p, number: freeNumber(taken, p.number) }]);
 }
 
@@ -967,9 +980,12 @@ function summarize(state: GameState, outcomes: Map<string, DivisionOutcome>): Se
     }));
 
   const champions: { competition: string; clubName: string }[] = [];
+  const titles: string[] = [];
+  const awards = userComp ? seasonAwards(state, userComp.clubIds, totalRounds(state)) : undefined;
   for (const comp of state.season.competitions) {
     if (comp.kind === 'stage') continue;
     const winner = comp.knockout ? comp.knockout.winners[0] : standingsOf(state, comp)[0]?.clubId;
+    if (winner === state.userClubId) titles.push(comp.name);
     if (winner) champions.push({ competition: comp.name, clubName: state.clubs[winner]?.name ?? winner });
   }
 
@@ -997,6 +1013,8 @@ function summarize(state: GameState, outcomes: Map<string, DivisionOutcome>): Se
       relegated,
     },
     champions,
+    ...(titles.length > 0 ? { titles } : {}),
+    ...(awards ? { awards } : {}),
   };
 }
 
@@ -1121,6 +1139,7 @@ export function startNextSeason(state: GameState): SeasonSummary {
     if (seriesOf(state, division.id).length > 0) outcomes.set(division.id, divisionOutcome(state, division));
   }
   const summary = summarize(state, outcomes);
+  recordSeason(state, summary);
   state.history.push(summary);
   const tables = new Map(
     state.season.competitions.filter((c) => c.kind === 'league').map((c) => [c.id, standingsOf(state, c).map((r) => r.clubId)]),
@@ -1142,6 +1161,8 @@ export function startNextSeason(state: GameState): SeasonSummary {
     const winner = comp.knockout?.winners[0];
     if (winner) addMessage(state, 'league', `${state.clubs[winner]?.name ?? winner} vence a ${comp.name}`);
   }
+  const best = summary.awards?.best;
+  if (best) addMessage(state, 'press', `${best.name} é o melhor jogador da época`, { body: `${best.clubName}, ${best.value}. Vê todos os prémios no separador Clube (História).` });
   const scorer = summary.topScorers[0];
   if (scorer) addMessage(state, 'league', `Melhor marcador: ${scorer.name} (${scorer.clubName}), ${scorer.goals} golos`);
   const nextYear = state.season.year + 1;

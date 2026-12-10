@@ -6,6 +6,7 @@ import type { MatchOutput } from '../match/types';
 import { overallFor } from '../overall';
 import { addMessage } from './inbox';
 import { clubSquad, teamSheet, type SquadIndex } from './lineupEdit';
+import { rivalryBetween } from './rivalry';
 import type { GameState, InboxMessage } from './types';
 
 export const MORALE_BASE = 65;
@@ -47,12 +48,14 @@ export function moraleLabel(morale: number): string {
 
 /** Atualiza a moral dos dois plantéis depois de um jogo. */
 export function applyMatchMorale(state: GameState, homeId: string, awayId: string, out: MatchOutput, index?: SquadIndex): void {
+  // Num dérbi, ganhar ou perder pesa a dobrar.
+  const weight = rivalryBetween(state, homeId, awayId) > 0 ? 2 : 1;
   const sides = [
     { clubId: homeId, gf: out.homeGoals, ga: out.awayGoals },
     { clubId: awayId, gf: out.awayGoals, ga: out.homeGoals },
   ];
   for (const { clubId, gf, ga } of sides) {
-    const result = gf > ga ? 3 : gf < ga ? -3 : 0;
+    const result = (gf > ga ? 3 : gf < ga ? -3 : 0) * weight;
     const important = keyPlayers(state, clubId, index);
     for (const p of clubSquad(state, clubId, index)) {
       const rating = out.ratings[p.id];

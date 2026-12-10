@@ -1,7 +1,6 @@
 // Dia de jogo: contexto (árbitro, clima, piso, tensão e público), forma recente
 // dos jogadores e plano de jogo dos adversários.
 
-import type { Club } from '../../data/schemas';
 import { matchPlan, preferredFormation } from '../match/coach';
 import { DEFAULT_TACTIC } from '../match/tactics';
 import type { MatchContext, Pitch, Tactic, Weather } from '../match/types';
@@ -11,6 +10,7 @@ import { compById, standingsOf } from './competitions';
 import { attendanceBase } from './economy';
 import { attendance, levelOfClub } from './finance';
 import { clubSquad, squadIndex, type SquadIndex } from './lineupEdit';
+import { BAD_BLOOD, relationWith, rivalryBetween } from './rivalry';
 import type { FixtureSetup, GameState } from './types';
 
 /** Jogos que contam para a forma recente. */
@@ -78,15 +78,14 @@ export function weatherOf(date: string, matchSeed: number): Weather {
   );
 }
 
-/** Concelho do clube: "Alfarim (Sesimbra)" e "Sesimbra" são do mesmo. */
-export const municipality = (club: Club): string => /\(([^)]+)\)/.exec(club.town)?.[1] ?? club.town;
-
-/** 2 = dérbi do mesmo concelho; 1 = final ou jogo do topo da tabela; 0 = normal. */
+/** 2 = dérbi; 1 = vizinhos, má relação, final ou jogo do topo da tabela; 0 = normal. */
 export function tensionOf(state: GameState, setup: FixtureSetup): 0 | 1 | 2 {
   const { homeClubId, awayClubId } = setup.fixture;
-  const home = state.clubs[homeClubId]!;
-  const away = state.clubs[awayClubId]!;
-  if (home.association === away.association && municipality(home) === municipality(away)) return 2;
+  const rivalry = rivalryBetween(state, homeClubId, awayClubId);
+  if (rivalry >= 2) return 2;
+  const other = homeClubId === state.userClubId ? awayClubId : homeClubId;
+  const mine = homeClubId === state.userClubId || awayClubId === state.userClubId;
+  if (rivalry === 1 || (mine && relationWith(state, other) <= BAD_BLOOD)) return 1;
   const comp = compById(state, setup.compId);
   if (!comp) return 0;
   if (comp.knockout) return comp.knockout.alive.length === 2 ? 1 : 0;
@@ -104,6 +103,7 @@ export function matchContext(state: GameState, setup: FixtureSetup): MatchContex
     weather: weatherOf(date, setup.seed),
     pitch: pitchOf(state, homeClubId),
     tension: tensionOf(state, setup),
+    rivalry: rivalryBetween(state, homeClubId, awayClubId),
     attendance: people,
     crowd: people / attendanceBase(levelOfClub(state, homeClubId)),
   };

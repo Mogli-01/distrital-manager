@@ -8,6 +8,7 @@ import { completeEconomy } from '../engine/season/game';
 import type { GameState } from '../engine/season/types';
 import { FORMATIONS } from '../engine/match/types';
 import { ROLE_IDS } from '../engine/match/roles';
+import { loadRivalries, RivalriesSchema } from './rivalries';
 import { AssociationSchema, ClubSchema, CupSchema, DivisionSchema, FixtureSchema, PlayerSchema } from './schemas';
 
 const level3 = z.union([z.literal(-1), z.literal(0), z.literal(1)]);
@@ -28,6 +29,11 @@ const TableEntrySchema = z.object({
   clubId: z.string(), name: z.string(),
   played: nonNeg, won: nonNeg, drawn: nonNeg, lost: nonNeg,
   goalsFor: nonNeg, goalsAgainst: nonNeg, points: nonNeg,
+});
+
+const MatchRecordSchema = z.object({ gf: nonNeg, ga: nonNeg, rival: z.string(), date: z.string() });
+const AwardSchema = z.object({
+  playerId: z.string(), name: z.string(), clubId: z.string(), clubName: z.string(), position: z.string(), value: z.string(),
 });
 
 export const GameStateSchema = z.object({
@@ -137,13 +143,17 @@ export const GameStateSchema = z.object({
         relegated: z.boolean().optional(),
       }),
       champions: z.array(z.object({ competition: z.string(), clubName: z.string() })).optional(),
+      titles: z.array(z.string()).optional(),
+      awards: z
+        .object({ best: AwardSchema, young: AwardSchema.optional(), scorer: AwardSchema.optional(), team: z.array(AwardSchema) })
+        .optional(),
     }),
   ),
   inbox: z.array(
     z.object({
       id: int,
       date: z.string(),
-      from: z.enum(['board', 'player', 'assistant', 'league']),
+      from: z.enum(['board', 'player', 'assistant', 'league', 'press']),
       title: z.string(),
       body: z.string().optional(),
       read: z.boolean(),
@@ -212,6 +222,29 @@ export const GameStateSchema = z.object({
     fired: z.boolean(),
     offers: z.array(z.string()),
   }),
+  fans: z.object({ mood: z.number(), ticket: z.enum(['low', 'normal', 'high']) }),
+  press: z.object({
+    run: z.array(z.enum(['V', 'E', 'D'])),
+    lastKind: z.string(),
+    lastTitle: z.string(),
+    relations: z.record(z.string(), z.number()),
+    conference: z.object({ fixtureId: z.string(), year: int, provocative: nonNeg }).nullable(),
+  }),
+  rivalries: RivalriesSchema,
+  clubHistory: z.record(
+    z.string(),
+    z.object({
+      players: z.record(z.string(), z.object({ name: z.string(), apps: nonNeg, goals: nonNeg })),
+      bestWin: MatchRecordSchema.nullable(),
+      worstLoss: MatchRecordSchema.nullable(),
+      topCrowd: z.object({ people: nonNeg, rival: z.string(), date: z.string() }).nullable(),
+      bestStreak: nonNeg,
+      titles: z.array(z.object({ year: int, name: z.string() })),
+      hall: z.array(z.object({ playerId: z.string(), name: z.string(), text: z.string(), year: int })),
+      timeline: z.array(z.object({ year: int, icon: z.string(), text: z.string() })),
+      academy: z.array(z.string()),
+    }),
+  ),
 });
 
 /** Converte texto JSON numa gravação válida e atual. Erros em PT-PT. */
@@ -235,7 +268,9 @@ export function validateSave(raw: unknown): GameState {
   const state = result.data as GameState;
   if (!state.clubs[state.userClubId]) throw new SaveError('Gravação danificada: o clube do treinador não existe.');
   completeEconomy(state);
+  const version = (raw as { version?: number }).version ?? 0;
+  if (version < 7) state.rivalries = loadRivalries(new Set(Object.keys(state.clubs)));
   // Gravações anteriores à Parte 7A: os adversários ainda jogavam todos em 4-4-2.
-  if (((raw as { version?: number }).version ?? 0) < 6) chooseAiFormations(state);
+  if (version < 6) chooseAiFormations(state);
   return state;
 }

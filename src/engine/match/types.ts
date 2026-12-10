@@ -57,6 +57,8 @@ export interface MatchContext {
   pitch: Pitch;
   /** 0 = jogo normal, 1 = jogo grande, 2 = dérbi. */
   tension: 0 | 1 | 2;
+  /** Rivalidade entre os clubes (0 a 3), para o relato e o ambiente. */
+  rivalry?: 0 | 1 | 2 | 3;
   attendance: number;
   /** Público comparado com o normal da divisão (1 = normal). */
   crowd: number;

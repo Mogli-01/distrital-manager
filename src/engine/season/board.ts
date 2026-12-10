@@ -5,6 +5,9 @@ import type { Club } from '../../data/schemas';
 import { createRng, deriveSeed } from '../rng';
 import { roundMoney } from './economy';
 import { levelOfClub, setBudget, wageBill } from './finance';
+import { recordArrival } from './clubHistory';
+import { emptyFans } from './fans';
+import { emptyPress } from './press';
 import { addMessage } from './inbox';
 import { emptyMarket } from './market';
 import { objectiveFor } from './objectives';
@@ -64,6 +67,9 @@ export function boardMonth(state: GameState, month: string): void {
   if (balance < 0) change(state, -3);
   else if (!overBudget) change(state, 0.5);
   if (overBudget) change(state, -2);
+  // Bancada contente segura o treinador; bancada revoltada pede a cabeça dele.
+  if (state.fans.mood >= 75) change(state, 1);
+  else if (state.fans.mood <= 25) change(state, -1.5);
   const neg = state.finance.negativeMonths;
   if (neg === 3) {
     addMessage(state, 'board', 'A direção está preocupada com as contas', {
@@ -189,6 +195,9 @@ export function takeJob(state: GameState, clubId: string): void {
     clubId,
   );
   state.board = { ...state.board, confidence: START_CONFIDENCE, fired: false, offers: [] };
+  state.fans = emptyFans();
+  state.press = emptyPress();
+  recordArrival(state);
   addMessage(state, 'board', `Bem-vindo ao ${club.name}, ${state.managerName}!`, {
     body: `${old ? `Deixas o ${old.name}. ` : ''}Orçamento salarial: ${state.finance.budget.wageMonthly.toLocaleString('pt-PT')} €/mês.`,
   });

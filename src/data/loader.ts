@@ -5,6 +5,8 @@
 
 import { buildRealSquad, type ClubContext } from '../engine/playerGenerator';
 import { createGenericClubs } from '../engine/season/generic';
+import type { Rivalry } from '../engine/season/types';
+import { loadRivalries } from './rivalries';
 import {
   ClubsFileSchema,
   PyramidFileSchema,
@@ -25,6 +27,7 @@ export interface World {
   clubs: Club[];
   /** Plantéis reais (só dos clubes com ficheiro); os outros são gerados quando são precisos. */
   playersByClub: Record<string, Player[]>;
+  rivalries: Rivalry[];
   /** Problemas encontrados nos ficheiros (em PT-PT). */
   warnings: string[];
 }
@@ -137,12 +140,14 @@ export function loadWorld({ pyramid: rawPyramid, clubFiles, squadFiles }: WorldF
   const pyramid = parsePyramid(rawPyramid);
   const warnings: string[] = [];
   const real = realClubs(pyramid, clubFiles, warnings);
+  const clubs = fillDivisions(pyramid, real, warnings);
   const base = {
     season: pyramid.season,
     associations: [...pyramid.associations].sort((a, b) => a.order - b.order),
     divisions: pyramid.divisions,
     cups: pyramid.cups,
-    clubs: fillDivisions(pyramid, real, warnings),
+    clubs,
+    rivalries: loadRivalries(new Set(clubs.map((c) => c.id))),
     warnings,
   };
   return { ...base, playersByClub: realSquads(base, squadFiles) };

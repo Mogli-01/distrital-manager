@@ -4,7 +4,7 @@
 
 import type { GameState } from './types';
 
-export const SAVE_VERSION = 6;
+export const SAVE_VERSION = 7;
 
 type RawSave = Record<string, unknown> & { version?: unknown };
 export type Migration = (save: RawSave) => RawSave;
@@ -78,6 +78,15 @@ export const MIGRATIONS: Record<number, Migration> = {
   // v5 -> v6 (Parte 7A): forma recente dos jogadores.
   // As formações dos adversários escolhem-se ao carregar (ver validateSave).
   5: (save) => ({ ...save, form: {} }),
+  // v6 -> v7 (Parte 7C): adeptos, imprensa e história do clube.
+  // As rivalidades preenchem-se ao carregar (ver validateSave).
+  6: (save) => ({
+    ...save,
+    fans: { mood: 50, ticket: 'normal' },
+    press: { run: [], lastKind: '', lastTitle: '', relations: {}, conference: null },
+    rivalries: [],
+    clubHistory: {},
+  }),
 };
 
 export class SaveError extends Error {}

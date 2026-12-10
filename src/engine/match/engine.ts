@@ -10,7 +10,7 @@
 import type { Player } from '../../data/schemas';
 import type { Position } from '../constants';
 import { createRng, deriveSeed, type Rng } from '../rng';
-import { comment, type CommentaryKey } from './commentary';
+import { ambience, comment, type CommentaryKey } from './commentary';
 import { coachTactic, sameTactic } from './coach';
 import { contextEffect, type ContextEffect } from './context';
 import { assignSlots, slotValue } from './lineup';
@@ -20,6 +20,7 @@ import { FORMATION_SLOTS, tacticModifiers } from './tactics';
 import type {
   GoalType,
   Intervention,
+  MatchContext,
   MatchEvent,
   MatchEventType,
   MatchInput,
@@ -165,6 +166,7 @@ export interface MatchState {
   shootout: { home: number; away: number } | null;
   readonly rng: Rng;
   readonly textRng: Rng;
+  readonly context: MatchContext | undefined;
   readonly teams: Record<Side, TeamState>;
   /** Duração de cada parte com a compensação. */
   readonly halfLength: readonly [number, number];
@@ -278,6 +280,7 @@ export function createMatch(input: MatchInput, seed: number): MatchState {
     ratingDelta: new Map(),
     appeared: new Map(),
     players: new Map(),
+    context: input.context,
     effect: contextEffect(input.context),
     level: 1,
     ball: { side: 'home', col: 2, row: 1, counter: 0, passer: null },
@@ -419,11 +422,11 @@ function push(
     side: opts.side,
     playerId: opts.p?.id,
     secondPlayerId: opts.a?.id,
-    text: comment(s.textRng, key, {
+    text: `${comment(s.textRng, key, {
       p: opts.p ? displayName(opts.p) : undefined,
       a: opts.a ? displayName(opts.a) : undefined,
       t: opts.side ? s.teams[opts.side].name : undefined,
-    }),
+    })}${ambience(s.textRng, s.context, type, opts.side)}`,
     touch: s.minuteTouches.length,
     ball: point,
     zone: zoneOf(point),

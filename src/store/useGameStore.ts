@@ -94,6 +94,9 @@ interface GameStore {
   clearError: () => void;
   /** Aviso que fica no ecrã mesmo que o painel que o deu se feche. */
   notice: Notice | null;
+  /** Resumo da época que acabou, para o ecrã de fim de época. */
+  finale: SeasonSummary | null;
+  closeFinale: () => void;
   notify: (notice: Notice | null) => void;
 }
 
@@ -128,6 +131,8 @@ export const useGameStore = create<GameStore>((set, get) => {
     lastSummary: null,
     error: null,
     notice: null,
+    finale: null,
+    closeFinale: () => set({ finale: null }),
     notify: (notice) => set({ notice }),
     busy: false,
     live: null,
@@ -177,7 +182,10 @@ export const useGameStore = create<GameStore>((set, get) => {
       if (get().busy) return;
       set({ busy: true });
       await yieldToBrowser();
-      await update((g) => ({ lastSummary: startNextSeason(g), lastMatch: null }));
+      await update((g) => {
+        const summary = startNextSeason(g);
+        return { lastSummary: summary, finale: summary, lastMatch: null };
+      });
       set({ busy: false });
     },
 
@@ -329,7 +337,7 @@ export const useGameStore = create<GameStore>((set, get) => {
     },
 
     quit: () => {
-      set({ game: null, lastMatch: null, lastSummary: null, live: null });
+      set({ game: null, lastMatch: null, lastSummary: null, finale: null, live: null });
       void get().refreshSlots();
     },
     clearError: () => set({ error: null }),

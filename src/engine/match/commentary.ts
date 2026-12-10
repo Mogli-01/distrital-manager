@@ -1,6 +1,7 @@
 // Frases de relato em PT-PT. {p} = jogador, {a} = segundo jogador, {t} = equipa.
 
 import type { Rng } from '../rng';
+import type { MatchContext, MatchEventType, Side } from './types';
 
 export type CommentaryKey =
   | 'kickoff' | 'halftime' | 'fulltime'
@@ -178,4 +179,39 @@ export function comment(
     .replace(/\{p\}/g, vars.p ?? '')
     .replace(/\{a\}/g, vars.a ?? '')
     .replace(/\{t\}/g, vars.t ?? '');
+}
+
+// ---------------------------------------------------------------- ambiente
+
+const DERBY_START = [
+  'É dia de dérbi e ninguém quer perder!',
+  'Os vizinhos vieram em peso: cheira a dérbi.',
+  'Há semanas que não se fala de outra coisa.',
+];
+const DERBY_BREAK = ['Nas bancadas, a troca de cânticos não para.', 'O dérbi continua quente dentro e fora do campo.'];
+const DERBY_END = ['Para uns a festa, para outros uma semana longa.', 'Este dérbi vai dar que falar.'];
+const HOME_GOAL = ['A bancada vem abaixo!', 'Explode a festa nas bancadas!', 'Ouvem-se os foguetes!'];
+const AWAY_GOAL = ['Gelo na bancada.', 'Só se ouvem os que vieram de fora.', 'Silêncio no estádio.'];
+const DERBY_RED = ['Os ânimos aquecem!', 'Empurrões junto aos bancos, é o dérbi!'];
+
+/** Frase extra sobre o público e a rivalidade (vazia na maior parte dos lances). */
+export function ambience(rng: Rng, c: MatchContext | undefined, type: MatchEventType, side?: Side): string {
+  if (!c) return '';
+  const derby = (c.rivalry ?? 0) > 0;
+  const people = c.attendance.toLocaleString('pt-PT');
+  const say = (lines: readonly string[]) => ` ${rng.pick(lines)}`;
+  switch (type) {
+    case 'kickoff':
+      return derby ? `${say(DERBY_START)} Estão ${people} pessoas a ver.` : ` ${people} pessoas a ver.`;
+    case 'halftime':
+      return derby ? say(DERBY_BREAK) : '';
+    case 'fulltime':
+      return derby ? say(DERBY_END) : '';
+    case 'goal':
+      return derby || c.crowd >= 1 ? say(side === 'home' ? HOME_GOAL : AWAY_GOAL) : '';
+    case 'red':
+      return derby ? say(DERBY_RED) : '';
+    default:
+      return '';
+  }
 }

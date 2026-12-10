@@ -1,0 +1,12 @@
+[
+  { "clubs": ["grandolense", "uniao-santiago"], "intensity": 3 },
+  { "clubs": ["grandolense", "vasco-da-gama-sines"], "intensity": 3 },
+  { "clubs": ["uniao-santiago", "vasco-da-gama-sines"], "intensity": 2 },
+  { "clubs": ["charneca-caparica", "pescadores-costa-caparica"], "intensity": 3 },
+  { "clubs": ["barreirense", "moitense"], "intensity": 2 },
+  { "clubs": ["alfarim", "sesimbra"], "intensity": 3 },
+  { "clubs": ["seixal-1925", "amora-b"], "intensity": 2 },
+  { "clubs": ["montijo", "moitense"], "intensity": 1 },
+  { "clubs": ["lagamecas", "palmelense"], "intensity": 2 },
+  { "clubs": ["comercio-industria", "palmelense"], "intensity": 1 }
+]
