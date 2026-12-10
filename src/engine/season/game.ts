@@ -1,14 +1,16 @@
-// Modo Carreira: criar jogo, jogar jornadas, lesões e castigos, fim de época.
+// Modo Carreira: criar jogo, dias de jogo (ligas, fases de subida e taças),
+// lesões e castigos, fim de época com subidas e descidas em toda a pirâmide.
 // As funções que mudam o estado alteram o objeto recebido; a store faz uma cópia antes.
 
-import type { Club, Division, Player } from '../../data/schemas';
+import type { Association, Club, Cup, Division, Player } from '../../data/schemas';
 import { overallFor } from '../overall';
-import { buildFixtures } from './calendar';
+import { weekdayOf, daysBetween } from './calendar';
 import { createGenericClubs, createGenericDivision } from './generic';
-import { computeStandings, type StandingRow } from './standings';
+import type { StandingRow } from './standings';
 import { createRng, deriveSeed, hashString } from '../rng';
-import { generateFreeAgents, generateSquad, generateYouth } from '../playerGenerator';
+import { generateFreeAgents, generateYouth } from '../playerGenerator';
 import { simulateMatch } from '../match/engine';
+import { quickMatch } from '../match/quick';
 import { DEFAULT_TACTIC } from '../match/tactics';
 import type { MatchInput, MatchOutput, TeamInput } from '../match/types';
 import { SAVE_VERSION } from './save';
@@ -25,6 +27,27 @@ import {
   youthIntakeCount,
   type TrainingEffect,
 } from './development';
+import {
+  allFinished,
+  compById,
+  compFinished,
+  createCompetitions,
+  knockoutRoundName,
+  leagueCompOf,
+  prepareNextDay,
+  seriesOf,
+  stageOf,
+  standingsOf,
+} from './competitions';
+import {
+  clubStrength,
+  clubsWithSquads,
+  DEFAULT_RELEGATION,
+  divisionBelowFor,
+  divisionsBelow,
+  ensureSquad,
+  squadOveralls,
+} from './pyramid';
 import type { Position } from '../constants';
 import type {
   CompetitionState,
@@ -34,13 +57,16 @@ import type {
   PlayerSeasonStats,
   PlayerStatus,
   SeasonSummary,
+  StoredResult,
 } from './types';
 
-export const DEFAULT_RELEGATION = 2;
+export { DEFAULT_RELEGATION };
 export const YELLOWS_FOR_BAN = 5;
 export const MAX_SQUAD = 30;
-/** Condição física recuperada por semana (jornada). */
+/** Condição física máxima recuperada entre dois jogos. */
 export const WEEKLY_RECOVERY = 25;
+/** Condição física recuperada por dia de descanso. */
+export const DAILY_RECOVERY = 4.2;
 /** Plantel mínimo: abaixo disto chegam jogadores livres. */
 export const MIN_SQUAD = 20;
 /** Idade a partir da qual um júnior tem de subir ao plantel ou sair. */
@@ -48,7 +74,12 @@ export const JUNIOR_MAX_AGE = 19;
 
 export interface NewGameWorld {
   season: string;
-  division: Division;
+  /** Todas as divisões da pirâmide (ou só uma, nos testes antigos). */
+  divisions?: Division[];
+  /** Compatibilidade: mundo de uma só divisão. */
+  division?: Division;
+  associations?: Association[];
+  cups?: Cup[];
   clubs: Club[];
   playersByClub: Record<string, Player[]>;
 }
@@ -62,6 +93,10 @@ export interface NewGameOptions {
 
 // ---------------------------------------------------------------- criação
 
+export function worldDivisions(world: NewGameWorld): Division[] {
+  return world.divisions ?? (world.division ? [world.division] : []);
+}
+
 export function newGame({ world, userClubId, managerName, seed }: NewGameOptions): GameState {
   if (!world.clubs.some((c) => c.id === userClubId)) throw new Error(`Clube ${userClubId} não existe`);
   const state: GameState = {
@@ -69,7 +104,9 @@ export function newGame({ world, userClubId, managerName, seed }: NewGameOptions
     seed: seed >>> 0,
     managerName: managerName.trim() || 'Treinador',
     userClubId,
-    divisions: { [world.division.id]: structuredClone(world.division) },
+    divisions: Object.fromEntries(worldDivisions(world).map((d) => [d.id, structuredClone(d)])),
+    associations: structuredClone(world.associations ?? []),
+    cups: structuredClone(world.cups ?? []),
     clubs: Object.fromEntries(world.clubs.map((c) => [c.id, structuredClone(c)])),
     players: {},
     status: {},
@@ -87,8 +124,10 @@ export function newGame({ world, userClubId, managerName, seed }: NewGameOptions
       seed: 0,
       competitions: [],
       nextRound: 1,
+      date: '',
       finished: false,
       objective: 'topHalf',
+      reviewDone: false,
     },
     seasonStats: {},
     history: [],
@@ -96,8 +135,11 @@ export function newGame({ world, userClubId, managerName, seed }: NewGameOptions
     nextMessageId: 1,
   };
   for (const club of world.clubs) {
-    addPlayers(state, world.playersByClub[club.id] ?? []);
-    state.tactics[club.id] = { ...DEFAULT_TACTIC };
+    const players = world.playersByClub[club.id];
+    if (players && players.length > 0) {
+      addPlayers(state, players);
+      state.tactics[club.id] = { ...DEFAULT_TACTIC };
+    }
   }
   startSeason(state, state.season.year);
   const club = state.clubs[userClubId]!;
@@ -107,6 +149,34 @@ export function newGame({ world, userClubId, managerName, seed }: NewGameOptions
   return state;
 }
 
+/**
+ * Ofertas de emprego para quem começa desempregado: clubes pequenos da última
+ * divisão distrital de cada associação, de associações diferentes. Determinístico pela seed.
+ */
+export function jobOffers(world: NewGameWorld, seed: number, count = 3): Club[] {
+  const divisions = worldDivisions(world);
+  const ids = new Set(divisions.map((d) => d.id));
+  const distrital = divisions.filter((d) => d.association !== null || divisions.length === 1);
+  const bottom = (distrital.length > 0 ? distrital : divisions).filter((d) => !d.divisionBelow || !ids.has(d.divisionBelow));
+  const lowIds = new Set(bottom.map((d) => d.id));
+  const candidates = world.clubs
+    .filter((c) => lowIds.has(c.divisionId))
+    .sort((a, b) => a.reputation - b.reputation || a.id.localeCompare(b.id));
+  const small = candidates.slice(0, Math.max(count, Math.ceil(candidates.length / 3)));
+  const rng = createRng(deriveSeed(seed >>> 0, 'job-offers'));
+  const pool = [...small];
+  const offers: Club[] = [];
+  const usedAssocs = new Set<string>();
+  while (offers.length < count && pool.length > 0) {
+    const i = rng.int(0, pool.length - 1);
+    const club = pool.splice(i, 1)[0]!;
+    if (usedAssocs.has(club.association) && pool.some((c) => !usedAssocs.has(c.association))) continue;
+    usedAssocs.add(club.association);
+    offers.push(club);
+  }
+  return offers;
+}
+
 function addPlayers(state: GameState, players: readonly Player[]) {
   for (const p of players) {
     state.players[p.id] = structuredClone(p);
@@ -114,33 +184,43 @@ function addPlayers(state: GameState, players: readonly Player[]) {
   }
 }
 
-
 function startSeason(state: GameState, year: number) {
   const seed = deriveSeed(state.seed, `season-${year}`);
-  const competitions: CompetitionState[] = [];
-  for (const division of Object.values(state.divisions)) {
-    const clubIds = Object.values(state.clubs)
-      .filter((c) => c.divisionId === division.id)
-      .map((c) => c.id)
-      // Ordem baralhada pela seed, para o calendário mudar de época para época.
-      .sort((a, b) => hashString(`${seed}:${a}`) - hashString(`${seed}:${b}`));
-    if (clubIds.length < 2) continue;
-    competitions.push({
-      divisionId: division.id,
-      clubIds,
-      fixtures: buildFixtures(division.id, year, clubIds),
-      results: {},
-      teamOfRound: {},
-    });
-  }
+  state.season = {
+    year,
+    seed,
+    competitions: [],
+    nextRound: 1,
+    date: '',
+    finished: false,
+    objective: 'topHalf',
+    reviewDone: false,
+  };
+  state.seasonStats = {};
+  state.season.competitions = createCompetitions(state, year, seed);
   const userClub = state.clubs[state.userClubId]!;
-  const objective = objectiveFor(
+  state.season.objective = objectiveFor(
     Object.values(state.clubs).filter((c) => c.divisionId === userClub.divisionId),
     state.divisions[userClub.divisionId]!,
     userClub.id,
   );
-  state.season = { year, seed, competitions, nextRound: 1, finished: false, objective };
-  state.seasonStats = {};
+  prepareDay(state);
+}
+
+/** Sorteios e fases do próximo dia; o adversário do jogador fica com plantel. */
+function prepareDay(state: GameState): string | null {
+  const date = prepareNextDay(state);
+  if (date === null) {
+    state.season.finished = true;
+    return null;
+  }
+  const setup = userFixture(state);
+  if (setup) {
+    const withSquad = clubsWithSquads(state);
+    ensureSquad(state, setup.fixture.homeClubId, withSquad);
+    ensureSquad(state, setup.fixture.awayClubId, withSquad);
+  }
+  return date;
 }
 
 // ---------------------------------------------------------------- consultas
@@ -156,36 +236,107 @@ export function isAvailable(state: GameState, playerId: string): boolean {
   return !s || (s.injury === 0 && s.suspension === 0);
 }
 
+/** Liga (série) em que o clube joga esta época. */
 export function competitionOf(state: GameState, clubId: string): CompetitionState | undefined {
-  return state.season.competitions.find((c) => c.clubIds.includes(clubId));
+  return leagueCompOf(state, clubId);
 }
 
+/** Jornadas da liga do clube do jogador. */
 export function totalRounds(state: GameState): number {
-  return Math.max(0, ...state.season.competitions.map((c) => Math.max(0, ...c.fixtures.map((f) => f.round))));
+  const comp = competitionOf(state, state.userClubId);
+  return comp ? Math.max(0, ...comp.fixtures.map((f) => f.round)) : 0;
 }
 
-export function standings(state: GameState, divisionId: string): StandingRow[] {
-  const comp = state.season.competitions.find((c) => c.divisionId === divisionId);
-  if (!comp) return [];
-  const names = Object.fromEntries(comp.clubIds.map((id) => [id, state.clubs[id]?.name ?? id]));
-  return computeStandings(comp.clubIds, comp.fixtures, comp.results, names);
+/** Jornadas jogadas e total da liga do jogador. */
+export function leagueProgress(state: GameState): { played: number; total: number } {
+  const comp = competitionOf(state, state.userClubId);
+  if (!comp) return { played: 0, total: 0 };
+  const total = Math.max(0, ...comp.fixtures.map((f) => f.round));
+  const played = Math.max(0, ...comp.fixtures.filter((f) => comp.results[f.id]).map((f) => f.round));
+  return { played, total };
 }
 
-/** Jogos da próxima jornada, com a seed de cada um. */
-export function nextRoundFixtures(state: GameState): FixtureSetup[] {
-  const round = state.season.nextRound;
+/**
+ * Classificação de uma competição (por id) ou de uma divisão (a série do
+ * jogador, se lá estiver; senão a primeira).
+ */
+export function standings(state: GameState, id: string): StandingRow[] {
+  const comp =
+    compById(state, id) ??
+    seriesOf(state, id).find((c) => c.clubIds.includes(state.userClubId)) ??
+    seriesOf(state, id)[0];
+  return comp && !comp.knockout ? standingsOf(state, comp) : [];
+}
+
+const setupFor = (state: GameState, comp: CompetitionState, fixture: CompetitionState['fixtures'][number]): FixtureSetup => ({
+  fixture,
+  compId: comp.id,
+  divisionId: comp.divisionId,
+  seed: deriveSeed(state.season.seed, fixture.id),
+  knockout: !!comp.knockout,
+});
+
+/** Data do próximo dia de jogos (null se a época acabou). */
+export function nextMatchDate(state: GameState): string | null {
+  if (state.season.finished) return null;
+  let best: string | null = null;
+  for (const comp of state.season.competitions) {
+    for (const f of comp.fixtures) if (!comp.results[f.id] && (!best || f.date < best)) best = f.date;
+  }
+  return best;
+}
+
+/** Jogos do próximo dia, com a seed de cada um. */
+export function dayFixtures(state: GameState): FixtureSetup[] {
+  const date = nextMatchDate(state);
+  if (!date) return [];
   return state.season.competitions.flatMap((comp) =>
-    comp.fixtures
-      .filter((f) => f.round === round)
-      .map((fixture) => ({ fixture, divisionId: comp.divisionId, seed: deriveSeed(state.season.seed, fixture.id) })),
+    comp.fixtures.filter((f) => f.date === date && !comp.results[f.id]).map((f) => setupFor(state, comp, f)),
   );
 }
 
-/** O jogo do clube do jogador na próxima jornada (se houver). */
+/** Compatibilidade: os jogos do próximo dia. */
+export const nextRoundFixtures = dayFixtures;
+
+const involves = (f: { homeClubId: string; awayClubId: string }, clubId: string) =>
+  f.homeClubId === clubId || f.awayClubId === clubId;
+
+/** O jogo do clube do jogador no próximo dia de jogos (se jogar nesse dia). */
 export function userFixture(state: GameState): FixtureSetup | undefined {
-  return nextRoundFixtures(state).find(
-    (s) => s.fixture.homeClubId === state.userClubId || s.fixture.awayClubId === state.userClubId,
-  );
+  return dayFixtures(state).find((s) => involves(s.fixture, state.userClubId));
+}
+
+/** Próximo jogo do clube do jogador, seja quando for. */
+export function userNextFixture(state: GameState): FixtureSetup | undefined {
+  let best: FixtureSetup | undefined;
+  for (const comp of state.season.competitions) {
+    for (const f of comp.fixtures) {
+      if (comp.results[f.id] || !involves(f, state.userClubId)) continue;
+      if (!best || f.date < best.fixture.date) best = setupFor(state, comp, f);
+    }
+  }
+  return best;
+}
+
+/** Todos os jogos do clube do jogador nesta época (ligas, fases e taças), por data. */
+export function userCalendar(state: GameState): { setup: FixtureSetup; result?: StoredResult; label: string }[] {
+  const out: { setup: FixtureSetup; result?: StoredResult; label: string }[] = [];
+  for (const comp of state.season.competitions) {
+    for (const f of comp.fixtures) {
+      if (!involves(f, state.userClubId)) continue;
+      const label = comp.knockout ? `${comp.name} · ${knockoutRoundName(comp, f.round)}` : `${comp.name} · J${f.round}`;
+      const result = comp.results[f.id];
+      out.push({ setup: setupFor(state, comp, f), ...(result ? { result } : {}), label });
+    }
+  }
+  return out.sort((a, b) => a.setup.fixture.date.localeCompare(b.setup.fixture.date));
+}
+
+/** Nome curto da competição de um jogo (para o ecrã de jogo). */
+export function fixtureLabel(state: GameState, setup: FixtureSetup): string {
+  const comp = compById(state, setup.compId);
+  if (!comp) return '';
+  return comp.knockout ? `${comp.name} · ${knockoutRoundName(comp, setup.fixture.round)}` : `${comp.name} · Jornada ${setup.fixture.round}`;
 }
 
 /** Equipa para um jogo: o onze escolhido (ou o melhor disponível), com a tática do clube. */
@@ -201,14 +352,17 @@ export function buildMatchInput(state: GameState, setup: FixtureSetup): MatchInp
   return {
     home: teamInput(state, setup.fixture.homeClubId),
     away: teamInput(state, setup.fixture.awayClubId),
+    ...(setup.knockout ? { knockout: true } : {}),
   };
 }
 
-// ---------------------------------------------------------------- jornada
+// ---------------------------------------------------------------- dia de jogos
 
 export interface PlayedMatch {
   setup: FixtureSetup;
-  output: MatchOutput;
+  /** Jogo completo (lance a lance); null nos jogos de simulação rápida. */
+  output: MatchOutput | null;
+  result: StoredResult;
 }
 
 const ensureStats = (state: GameState, p: Player): PlayerSeasonStats =>
@@ -233,10 +387,17 @@ function redCardBan(seed: number): number {
   ]);
 }
 
-function applyMatch(state: GameState, comp: CompetitionState, played: PlayedMatch) {
-  const { fixture } = played.setup;
-  const out = played.output;
-  comp.results[fixture.id] = { homeGoals: out.homeGoals, awayGoals: out.awayGoals };
+function storedResult(out: { homeGoals: number; awayGoals: number; extraTime?: boolean; penalties?: { home: number; away: number } }): StoredResult {
+  return {
+    homeGoals: out.homeGoals,
+    awayGoals: out.awayGoals,
+    ...(out.extraTime ? { extraTime: true } : {}),
+    ...(out.penalties ? { penalties: { ...out.penalties } } : {}),
+  };
+}
+
+/** Estatísticas, cartões, lesões e condição física de um jogo completo. */
+function applyMatch(state: GameState, fixture: FixtureSetup['fixture'], out: MatchOutput) {
 
   for (const [id, fitness] of Object.entries(out.fitness ?? {})) {
     const p = state.players[id];
@@ -306,12 +467,14 @@ function teamOfTheRound(state: GameState, outputs: readonly MatchOutput[]): stri
   return team;
 }
 
-/** Uma semana de descanso: todos recuperam condição física. */
-function recoverFitness(state: GameState) {
-  for (const p of Object.values(state.players)) p.fitness = Math.min(100, p.fitness + WEEKLY_RECOVERY);
+/** Descanso entre dois dias de jogo: recuperam condição física conforme os dias passados. */
+function recoverFitness(state: GameState, days: number) {
+  const gain = Math.round(Math.min(WEEKLY_RECOVERY, Math.max(0, days) * DAILY_RECOVERY));
+  if (gain <= 0) return;
+  for (const p of Object.values(state.players)) p.fitness = Math.min(100, p.fitness + gain);
 }
 
-/** Cumpre um jogo de castigo / uma jornada de lesão para os jogadores destes clubes. */
+/** Cumpre um jogo de castigo / um jogo de lesão para os jogadores destes clubes. */
 function serveStatuses(state: GameState, clubIds: ReadonlySet<string>) {
   for (const p of Object.values(state.players)) {
     if (!clubIds.has(p.clubId)) continue;
@@ -326,85 +489,155 @@ function serveStatuses(state: GameState, clubIds: ReadonlySet<string>) {
 }
 
 /**
- * Joga a próxima jornada em todas as divisões. O jogo do clube do jogador usa
- * `userOutput` se vier (jogo ao vivo); senão é simulado como os outros.
+ * Jogo lance a lance? Na zona do jogador (a sua divisão e as vizinhas), nos
+ * jogos do próprio jogador e nas taças entre clubes da zona. O resto é rápido.
  */
-export function playRound(state: GameState, userOutput?: MatchOutput): PlayedMatch[] {
-  if (state.season.finished) throw new Error('A época já acabou');
-  const setups = nextRoundFixtures(state);
-  const playing = new Set(setups.flatMap((s) => [s.fixture.homeClubId, s.fixture.awayClubId]));
+function isDetailed(state: GameState, comp: CompetitionState, setup: FixtureSetup, withSquad: ReadonlySet<string>): boolean {
+  if (involves(setup.fixture, state.userClubId)) return true;
+  if (comp.detailed) return true;
+  // Taças: lance a lance só entre clubes que já têm plantel (os da zona do jogador).
+  return !comp.divisionId && withSquad.has(setup.fixture.homeClubId) && withSquad.has(setup.fixture.awayClubId);
+}
 
-  // As escalações escolhem-se antes de cumprir castigos e lesões desta jornada.
+/**
+ * Joga o próximo dia de jogos em todas as competições. O jogo do clube do
+ * jogador usa `userOutput` se vier (jogo ao vivo); senão é simulado como os outros.
+ */
+export function playDay(state: GameState, userOutput?: MatchOutput): PlayedMatch[] {
+  if (state.season.finished) throw new Error('A época já acabou');
+  const date = prepareDay(state);
+  if (!date) throw new Error('A época já acabou');
+  state.season.date = date;
+
+  const withSquad = clubsWithSquads(state);
+  const setups = dayFixtures(state);
+  const comps = new Map(state.season.competitions.map((c) => [c.id, c]));
+  const overalls = squadOveralls(state);
+
+  // As escalações escolhem-se antes de cumprir castigos e lesões deste dia.
   const played: PlayedMatch[] = setups.map((setup) => {
-    const isUser = setup.fixture.homeClubId === state.userClubId || setup.fixture.awayClubId === state.userClubId;
-    const output = isUser && userOutput ? userOutput : simulateMatch(buildMatchInput(state, setup), setup.seed);
-    return { setup, output };
+    const comp = comps.get(setup.compId)!;
+    const { homeClubId, awayClubId } = setup.fixture;
+    if (isDetailed(state, comp, setup, withSquad)) {
+      ensureSquad(state, homeClubId, withSquad);
+      ensureSquad(state, awayClubId, withSquad);
+      const isUser = involves(setup.fixture, state.userClubId);
+      const output = isUser && userOutput ? userOutput : simulateMatch(buildMatchInput(state, setup), setup.seed);
+      return { setup, output, result: storedResult(output) };
+    }
+    const home = clubStrength(state, homeClubId, overalls);
+    const away = clubStrength(state, awayClubId, overalls);
+    return { setup, output: null, result: storedResult(quickMatch(home, away, setup.seed, setup.knockout)) };
   });
 
-  const leaderBefore = standings(state, state.clubs[state.userClubId]!.divisionId)[0]?.clubId;
-  serveStatuses(state, playing);
-  for (const comp of state.season.competitions) {
-    const mine = played.filter((m) => m.setup.divisionId === comp.divisionId);
-    for (const m of mine) {
-      applyMatch(state, comp, m);
-      const { homeClubId, awayClubId } = m.setup.fixture;
-      applyMatchMorale(state, homeClubId, awayClubId, m.output);
-      if (homeClubId === state.userClubId || awayClubId === state.userClubId) updateDressingRoom(state, m.output);
-    }
-    if (mine.length > 0) comp.teamOfRound[String(state.season.nextRound)] = teamOfTheRound(state, mine.map((m) => m.output));
+  const userComp = competitionOf(state, state.userClubId);
+  const leaderBefore = userComp ? standingsOf(state, userComp)[0]?.clubId : undefined;
+  serveStatuses(state, new Set(setups.flatMap((s) => [s.fixture.homeClubId, s.fixture.awayClubId])));
+  const byComp = new Map<string, PlayedMatch[]>();
+  for (const m of played) {
+    const comp = comps.get(m.setup.compId)!;
+    comp.results[m.setup.fixture.id] = m.result;
+    (byComp.get(comp.id) ?? byComp.set(comp.id, []).get(comp.id)!).push(m);
+    if (!m.output) continue;
+    applyMatch(state, m.setup.fixture, m.output);
+    const { homeClubId, awayClubId } = m.setup.fixture;
+    applyMatchMorale(state, homeClubId, awayClubId, m.output);
+    if (involves(m.setup.fixture, state.userClubId)) updateDressingRoom(state, m.output);
   }
-  leagueNews(state, played, leaderBefore);
+  for (const [compId, matches] of byComp) {
+    const comp = comps.get(compId)!;
+    const outputs = matches.flatMap((m) => (m.output ? [m.output] : []));
+    if (!comp.knockout && outputs.length > 0) {
+      comp.teamOfRound[String(matches[0]!.setup.fixture.round)] = teamOfTheRound(state, outputs);
+    }
+  }
+  if (userComp) leagueNews(state, userComp, byComp.get(userComp.id) ?? [], leaderBefore);
+  cupNews(state, played);
 
-  recoverFitness(state);
-  for (const inj of applyTrainingWeek(state)) {
-    const p = state.players[inj.playerId]!;
-    addMessage(state, 'assistant', `${p.name} lesionou-se no treino e vai parar ${inj.rounds} jornada${inj.rounds > 1 ? 's' : ''}.`, {
-      body: state.training.intensity === 'high' ? 'O treino intenso aumenta o risco de lesões.' : undefined,
-    });
+  // Treino semanal (ao domingo, o dia das ligas).
+  if (weekdayOf(date) === 0) {
+    for (const inj of applyTrainingWeek(state)) {
+      const p = state.players[inj.playerId]!;
+      addMessage(state, 'assistant', `${p.name} lesionou-se no treino e vai parar ${inj.rounds} jogo${inj.rounds > 1 ? 's' : ''}.`, {
+        body: state.training.intensity === 'high' ? 'O treino intenso aumenta o risco de lesões.' : undefined,
+      });
+    }
   }
   boardReview(state);
 
   state.season.nextRound++;
-  if (state.season.nextRound > totalRounds(state)) state.season.finished = true;
+  // Descanso até ao próximo dia de jogos (uma semana inteira chega para recuperar).
+  const next = prepareDay(state);
+  recoverFitness(state, next ? daysBetween(date, next) - 1 : 7);
   return played;
 }
 
-/** Notícias da liga: a maior goleada da jornada (5+ golos de diferença) e mudanças de líder. */
-function leagueNews(state: GameState, played: readonly PlayedMatch[], leaderBefore: string | undefined) {
-  const userDiv = state.clubs[state.userClubId]!.divisionId;
+/** Compatibilidade: joga o próximo dia de jogos. */
+export const playRound = playDay;
+
+/** Joga dias até ao próximo jogo do clube do jogador (sem o jogar). */
+export function advanceToUserMatch(state: GameState): PlayedMatch[] {
+  const played: PlayedMatch[] = [];
+  while (!state.season.finished && !userFixture(state)) played.push(...playDay(state));
+  return played;
+}
+
+/** Notícias da liga: a maior goleada do dia (5+ golos de diferença) e mudanças de líder. */
+function leagueNews(state: GameState, comp: CompetitionState, played: readonly PlayedMatch[], leaderBefore: string | undefined) {
   let biggest: PlayedMatch | undefined;
-  const margin = (m: PlayedMatch) => Math.abs(m.output.homeGoals - m.output.awayGoals);
+  const margin = (m: PlayedMatch) => Math.abs(m.result.homeGoals - m.result.awayGoals);
   for (const m of played) {
-    if (m.setup.divisionId !== userDiv || margin(m) < 5) continue;
+    if (margin(m) < 5) continue;
     if (!biggest || margin(m) > margin(biggest)) biggest = m;
   }
   if (biggest) {
     const home = state.clubs[biggest.setup.fixture.homeClubId]!.name;
     const away = state.clubs[biggest.setup.fixture.awayClubId]!.name;
-    addMessage(state, 'league', `Goleada: ${home} ${biggest.output.homeGoals}-${biggest.output.awayGoals} ${away}`);
+    addMessage(state, 'league', `Goleada: ${home} ${biggest.result.homeGoals}-${biggest.result.awayGoals} ${away}`);
   }
-  const leader = standings(state, userDiv)[0]?.clubId;
-  if (leader && leaderBefore && leader !== leaderBefore && state.season.nextRound > 3) {
-    addMessage(state, 'league', `${state.clubs[leader]!.name} passa para a liderança da ${state.divisions[userDiv]!.name}`);
+  if (played.length === 0) return;
+  const leader = standingsOf(state, comp)[0]?.clubId;
+  const round = played[0]!.setup.fixture.round;
+  if (leader && leaderBefore && leader !== leaderBefore && round > 3) {
+    addMessage(state, 'league', `${state.clubs[leader]!.name} passa para a liderança da ${comp.name}`);
+  }
+}
+
+/** Notícias das taças do jogador: passagens, eliminações e conquistas. */
+function cupNews(state: GameState, played: readonly PlayedMatch[]) {
+  for (const m of played) {
+    if (!m.setup.knockout || !involves(m.setup.fixture, state.userClubId)) continue;
+    const comp = compById(state, m.setup.compId)!;
+    const { homeClubId, awayClubId } = m.setup.fixture;
+    const r = m.result;
+    const homeWins = r.homeGoals !== r.awayGoals ? r.homeGoals > r.awayGoals : (r.penalties?.home ?? 0) > (r.penalties?.away ?? 0);
+    const userWins = (homeClubId === state.userClubId) === homeWins;
+    const rival = state.clubs[homeClubId === state.userClubId ? awayClubId : homeClubId]!.name;
+    const extra = r.penalties ? ` (g.p. ${r.penalties.home}-${r.penalties.away})` : r.extraTime ? ' (a.p.)' : '';
+    const round = knockoutRoundName(comp, m.setup.fixture.round);
+    const score = `${r.homeGoals}-${r.awayGoals}${extra}`;
+    if (!userWins) {
+      addMessage(state, 'league', `Eliminados da ${comp.name}`, { body: `${round}: ${score} frente ao ${rival}.` });
+    } else if (round === 'Final' && comp.kind === 'cup') {
+      addMessage(state, 'board', `CONQUISTÁMOS A ${comp.name.toUpperCase()}!`, { body: `Final: ${score} frente ao ${rival}. A direção está radiante.` });
+    } else {
+      addMessage(state, 'league', `Seguimos em frente na ${comp.name}`, { body: `${round}: ${score} frente ao ${rival}.` });
+    }
   }
 }
 
 /** A meio da época a direção avalia a posição em relação ao objetivo. */
 function boardReview(state: GameState) {
-  const half = Math.ceil(totalRounds(state) / 2);
-  if (state.season.nextRound !== half) return;
+  if (state.season.reviewDone) return;
+  const { played, total } = leagueProgress(state);
+  if (total === 0 || played < Math.ceil(total / 2)) return;
+  state.season.reviewDone = true;
   const comp = competitionOf(state, state.userClubId);
-  if (!comp) return;
+  if (!comp || !comp.divisionId) return;
   const division = state.divisions[comp.divisionId]!;
-  const rows = standings(state, comp.divisionId);
+  const rows = standingsOf(state, comp);
   const position = rows.findIndex((r) => r.clubId === state.userClubId) + 1;
-  const onTrack = objectiveMet(
-    state.season.objective,
-    position,
-    rows.length,
-    division,
-    division.relegationSpots ?? DEFAULT_RELEGATION,
-  );
+  const onTrack = objectiveMet(state.season.objective, position, rows.length, division, division.relegationSpots ?? DEFAULT_RELEGATION);
   addMessage(state, 'board', onTrack ? 'Balanço da primeira volta: bom trabalho' : 'Balanço da primeira volta: é preciso melhorar', {
     body: `Estamos em ${position}.º lugar. Objetivo: ${OBJECTIVE_LABELS[state.season.objective].toLowerCase()}. ${
       onTrack ? 'Continua assim.' : 'A direção espera uma segunda volta melhor.'
@@ -412,106 +645,9 @@ function boardReview(state: GameState) {
   });
 }
 
-/** Joga as jornadas que faltam (simulação rápida). */
+/** Joga os dias que faltam. */
 export function playRestOfSeason(state: GameState): void {
-  while (!state.season.finished) playRound(state);
-}
-
-// ---------------------------------------------------------------- fim de época
-
-function summarize(state: GameState): SeasonSummary {
-  const divisions: DivisionSummary[] = state.season.competitions.map((comp) => {
-    const division = state.divisions[comp.divisionId]!;
-    const rows = standings(state, comp.divisionId);
-    const relegation = division.relegationSpots ?? DEFAULT_RELEGATION;
-    return {
-      divisionId: division.id,
-      name: division.name,
-      table: rows.map((r) => ({
-        clubId: r.clubId,
-        name: state.clubs[r.clubId]?.name ?? r.clubId,
-        played: r.played, won: r.won, drawn: r.drawn, lost: r.lost,
-        goalsFor: r.goalsFor, goalsAgainst: r.goalsAgainst, points: r.points,
-      })),
-      promoted: rows.slice(0, division.promotionSpots).map((r) => r.clubId),
-      relegated: relegation > 0 ? rows.slice(-relegation).map((r) => r.clubId) : [],
-    };
-  });
-
-  const topScorers = Object.entries(state.seasonStats)
-    .filter(([, s]) => s.goals > 0)
-    .sort((a, b) => b[1].goals - a[1].goals || a[0].localeCompare(b[0]))
-    .slice(0, 5)
-    .map(([id, s]) => ({
-      playerId: id,
-      name: state.players[id]?.name ?? id,
-      clubName: state.clubs[s.clubId]?.name ?? s.clubId,
-      goals: s.goals,
-    }));
-
-  const userDiv = divisions.find((d) => d.table.some((r) => r.clubId === state.userClubId))!;
-  const userDivision = state.divisions[userDiv.divisionId]!;
-  const position = userDiv.table.findIndex((r) => r.clubId === state.userClubId) + 1;
-  const met = objectiveMet(
-    state.season.objective,
-    position,
-    userDiv.table.length,
-    userDivision,
-    userDivision.relegationSpots ?? DEFAULT_RELEGATION,
-  );
-  return {
-    year: state.season.year,
-    divisions,
-    topScorers,
-    user: {
-      clubId: state.userClubId,
-      divisionName: userDiv.name,
-      position,
-      objective: state.season.objective,
-      objectiveMet: met,
-    },
-  };
-}
-
-function removeClub(state: GameState, clubId: string) {
-  delete state.clubs[clubId];
-  delete state.tactics[clubId];
-  for (const p of Object.values(state.players)) {
-    if (p.clubId === clubId) {
-      delete state.players[p.id];
-      delete state.status[p.id];
-    }
-  }
-}
-
-function addGenericClubs(state: GameState, division: Division, count: number, year: number) {
-  const clubs = createGenericClubs(
-    division,
-    count,
-    year,
-    new Set(Object.keys(state.clubs)),
-    new Set(Object.values(state.clubs).map((c) => c.town)),
-    state.seed,
-  );
-  for (const club of clubs) {
-    state.clubs[club.id] = club;
-    state.tactics[club.id] = { ...DEFAULT_TACTIC };
-    addPlayers(state, generateSquad({ clubId: club.id, divisionLevel: division.level, reputation: club.reputation, seasonEndYear: year + 1 }));
-  }
-}
-
-/** Divisão destino de uma subida/descida; cria-a se for o clube do jogador e ainda não existir. */
-function targetDivision(state: GameState, from: Division, up: boolean, clubId: string): string | null {
-  const id = up ? from.divisionAbove : from.divisionBelow;
-  if (id && state.divisions[id]) return id;
-  if (clubId !== state.userClubId) return null; // sai do jogo
-  if (up && from.level <= 1) return null;
-  const created = createGenericDivision(from, up);
-  state.divisions[created.id] = created;
-  // Liga as duas divisões nos dois sentidos.
-  if (up) from.divisionAbove = created.id;
-  else from.divisionBelow = created.id;
-  return created.id;
+  while (!state.season.finished) playDay(state);
 }
 
 // ---------------------------------------------------------------- evolução, reformas e formação
@@ -528,7 +664,7 @@ const ctxFor = (state: GameState, clubId: string, nextYear: number) => {
 
 /** Evolução de todos os jogadores (antes de fazerem anos). Guarda a variação em `progress`. */
 function developAll(state: GameState) {
-  const rounds = totalRounds(state);
+  const rounds = Math.max(1, totalRounds(state));
   const userTraining = trainingEffect(state.trainingLog);
   const effectFor = (clubId: string): TrainingEffect => (clubId === state.userClubId ? userTraining : NEUTRAL_TRAINING);
   state.progress = {};
@@ -644,7 +780,10 @@ function ageAndYouth(state: GameState, nextYear: number) {
   if (moved.length > 0) addMessage(state, 'assistant', `Sobem dos juniores ao plantel: ${moved.join(', ')}.`);
   if (left.length > 0) addMessage(state, 'assistant', `Sem lugar no plantel, saem dos juniores: ${left.join(', ')}.`);
 
+  // Só os clubes com plantel (os outros recebem plantel novo quando forem precisos).
+  const withSquad = clubsWithSquads(state);
   for (const club of Object.values(state.clubs)) {
+    if (!withSquad.has(club.id)) continue;
     const squad = clubPlayers(state, club.id);
     const isUser = club.id === state.userClubId;
     const count = youthIntakeCount(club.reputation, hashString(`${club.id}:${nextYear}`));
@@ -684,34 +823,154 @@ function developmentReport(state: GameState) {
   addMessage(state, 'assistant', 'Relatório de evolução da época', { body: lines.join(' ') });
 }
 
-/**
- * Fecha a época: subidas e descidas, envelhecimento, formação e nova época.
- * Devolve o resumo da época que acabou.
- */
-export function startNextSeason(state: GameState): SeasonSummary {
-  if (!state.season.finished) throw new Error('A época ainda não acabou');
-  const summary = summarize(state);
-  state.history.push(summary);
-  addMessage(state, 'board', summary.user.objectiveMet ? 'Objetivo cumprido!' : 'Objetivo falhado', {
-    body: summary.user.objectiveMet
-      ? `A direção está satisfeita com o ${summary.user.position}.º lugar.`
-      : `A direção está desiludida: o ${summary.user.position}.º lugar não chega.`,
-  });
-  for (const d of summary.divisions) {
-    const champion = d.table[0];
-    if (champion) addMessage(state, 'league', `${champion.name} é campeão da ${d.name}`);
-  }
-  const scorer = summary.topScorers[0];
-  if (scorer) addMessage(state, 'league', `Melhor marcador: ${scorer.name} (${scorer.clubName}), ${scorer.goals} golos`);
-  const year = state.season.year;
-  const nextYear = year + 1;
+// ---------------------------------------------------------------- fim de época
 
-  // 1. Mudanças de divisão.
+interface DivisionOutcome {
+  promoted: string[];
+  relegated: string[];
+}
+
+/** Quem sobe (diretamente ou pela fase de subida) e quem desce numa divisão. */
+export function divisionOutcome(state: GameState, division: Division): DivisionOutcome {
+  const series = seriesOf(state, division.id);
+  const promoted: string[] = [];
+  const relegated: string[] = [];
+  const relegation = division.relegationSpots ?? DEFAULT_RELEGATION;
+  for (const comp of series) {
+    const rows = standingsOf(state, comp);
+    promoted.push(...rows.slice(0, division.promotionSpots).map((r) => r.clubId));
+    if (relegation > 0) relegated.push(...rows.slice(-relegation).map((r) => r.clubId));
+  }
+  const stage = stageOf(state, division.id);
+  if (stage && division.promotionStage) {
+    if (stage.knockout) promoted.push(...stage.knockout.winners);
+    else promoted.push(...standingsOf(state, stage).slice(0, division.promotionStage.promoted).map((r) => r.clubId));
+  }
+  const up = new Set(promoted);
+  return { promoted, relegated: relegated.filter((id) => !up.has(id)) };
+}
+
+function summarize(state: GameState, outcomes: Map<string, DivisionOutcome>): SeasonSummary {
+  const userComp = competitionOf(state, state.userClubId);
+  const divisions: DivisionSummary[] = [];
+  if (userComp?.divisionId) {
+    const division = state.divisions[userComp.divisionId]!;
+    const rows = standingsOf(state, userComp);
+    const outcome = outcomes.get(division.id) ?? { promoted: [], relegated: [] };
+    const inSeries = new Set(userComp.clubIds);
+    divisions.push({
+      divisionId: division.id,
+      name: userComp.name,
+      table: rows.map((r) => ({
+        clubId: r.clubId,
+        name: state.clubs[r.clubId]?.name ?? r.clubId,
+        played: r.played, won: r.won, drawn: r.drawn, lost: r.lost,
+        goalsFor: r.goalsFor, goalsAgainst: r.goalsAgainst, points: r.points,
+      })),
+      promoted: outcome.promoted.filter((id) => inSeries.has(id)),
+      relegated: outcome.relegated.filter((id) => inSeries.has(id)),
+    });
+  }
+
+  const topScorers = Object.entries(state.seasonStats)
+    .filter(([, s]) => s.goals > 0 && state.clubs[s.clubId]?.divisionId === state.clubs[state.userClubId]?.divisionId)
+    .sort((a, b) => b[1].goals - a[1].goals || a[0].localeCompare(b[0]))
+    .slice(0, 5)
+    .map(([id, s]) => ({
+      playerId: id,
+      name: state.players[id]?.name ?? id,
+      clubName: state.clubs[s.clubId]?.name ?? s.clubId,
+      goals: s.goals,
+    }));
+
+  const champions: { competition: string; clubName: string }[] = [];
+  for (const comp of state.season.competitions) {
+    if (comp.kind === 'stage') continue;
+    const winner = comp.knockout ? comp.knockout.winners[0] : standingsOf(state, comp)[0]?.clubId;
+    if (winner) champions.push({ competition: comp.name, clubName: state.clubs[winner]?.name ?? winner });
+  }
+
+  const userDivision = state.divisions[state.clubs[state.userClubId]!.divisionId]!;
+  const table = divisions[0]?.table ?? [];
+  const position = table.findIndex((r) => r.clubId === state.userClubId) + 1;
+  const outcome = outcomes.get(userDivision.id);
+  const promoted = !!outcome?.promoted.includes(state.userClubId);
+  const relegated = !!outcome?.relegated.includes(state.userClubId);
+  const met =
+    (state.season.objective !== 'survive' || !relegated) &&
+    (promoted ||
+      objectiveMet(state.season.objective, position, table.length, userDivision, userDivision.relegationSpots ?? DEFAULT_RELEGATION));
+  return {
+    year: state.season.year,
+    divisions,
+    topScorers,
+    user: {
+      clubId: state.userClubId,
+      divisionName: divisions[0]?.name ?? userDivision.name,
+      position,
+      objective: state.season.objective,
+      objectiveMet: met,
+      promoted,
+      relegated,
+    },
+    champions,
+  };
+}
+
+function removeClub(state: GameState, clubId: string) {
+  delete state.clubs[clubId];
+  delete state.tactics[clubId];
+  for (const p of Object.values(state.players)) {
+    if (p.clubId === clubId) {
+      delete state.players[p.id];
+      delete state.status[p.id];
+    }
+  }
+}
+
+/** Clubes genéricos novos (sem plantel: é gerado quando for preciso). */
+function addGenericClubs(state: GameState, division: Division, count: number, year: number) {
+  const assocs = state.associations.map((a) => a.name);
+  const clubs = createGenericClubs(
+    division,
+    count,
+    year,
+    new Set(Object.keys(state.clubs)),
+    new Set(Object.values(state.clubs).map((c) => c.town)),
+    state.seed,
+    (i) => division.association ?? (assocs.length > 0 ? assocs[(i * 7 + year) % assocs.length]! : 'Genérica'),
+  );
+  for (const club of clubs) state.clubs[club.id] = club;
+}
+
+/** Divisão destino de uma subida/descida; cria-a se for o clube do jogador e ainda não existir. */
+function targetDivision(state: GameState, from: Division, up: boolean, clubId: string): string | null {
+  const club = state.clubs[clubId]!;
+  const id = up ? from.divisionAbove : divisionBelowFor(state, from, club);
+  if (id && state.divisions[id]) return id;
+  if (clubId !== state.userClubId) return null; // sai do jogo
+  if (up && from.level <= 1) return null;
+  const created = createGenericDivision(from, up);
+  state.divisions[created.id] = created;
+  // Liga as duas divisões nos dois sentidos.
+  if (up) from.divisionAbove = created.id;
+  else from.divisionBelow = created.id;
+  return created.id;
+}
+
+/** Subidas e descidas de todas as divisões. Devolve as mensagens do clube do jogador. */
+function applyMoves(state: GameState, outcomes: Map<string, DivisionOutcome>) {
   const moves = new Map<string, string | null>();
-  for (const d of summary.divisions) {
-    const division = state.divisions[d.divisionId]!;
-    for (const id of d.promoted) moves.set(id, targetDivision(state, division, true, id));
-    for (const id of d.relegated) moves.set(id, targetDivision(state, division, false, id));
+  for (const [divisionId, o] of outcomes) {
+    const division = state.divisions[divisionId]!;
+    for (const id of o.promoted) {
+      const target = targetDivision(state, division, true, id);
+      // Na divisão de topo (ou sem divisão acima) o campeão fica onde está.
+      if (target !== null || division.level <= 1) {
+        if (target) moves.set(id, target);
+      } else moves.set(id, null);
+    }
+    for (const id of o.relegated) moves.set(id, targetDivision(state, division, false, id));
   }
   for (const [clubId, target] of moves) {
     const club = state.clubs[clubId]!;
@@ -728,29 +987,88 @@ export function startNextSeason(state: GameState): SeasonSummary {
         : `O ${club.name} desce da ${fromName} à ${state.divisions[target]!.name}.`);
     }
   }
+}
 
-  // 2. Cada divisão fica com o número certo de equipas.
-  for (const division of Object.values(state.divisions)) {
+/**
+ * Cada divisão fica com o número certo de equipas, de cima para baixo: o que
+ * sobra desce (ou sai do jogo), o que falta vem da divisão de baixo ou é genérico.
+ */
+function balanceDivisions(state: GameState, nextYear: number) {
+  const ordered = Object.values(state.divisions).sort((a, b) => a.level - b.level || a.id.localeCompare(b.id));
+  for (const division of ordered) {
     const clubs = Object.values(state.clubs).filter((c) => c.divisionId === division.id);
-    if (clubs.length < division.teamCount) {
-      addGenericClubs(state, division, division.teamCount - clubs.length, nextYear);
-    } else if (clubs.length > division.teamCount) {
+    if (clubs.length > division.teamCount) {
       const extra = clubs
         .filter((c) => c.id !== state.userClubId)
         .sort((a, b) => a.reputation - b.reputation || a.id.localeCompare(b.id))
         .slice(0, clubs.length - division.teamCount);
-      for (const c of extra) removeClub(state, c.id);
+      for (const c of extra) {
+        const below = divisionBelowFor(state, division, c);
+        if (below && state.divisions[below]!.level > division.level) c.divisionId = below;
+        else removeClub(state, c.id);
+      }
+    } else if (clubs.length < division.teamCount) {
+      let missing = division.teamCount - clubs.length;
+      // Primeiro vêm clubes das divisões de baixo que ficaram com equipas a mais.
+      for (const below of divisionsBelow(state, division)) {
+        const there = Object.values(state.clubs)
+          .filter((c) => c.divisionId === below.id && c.id !== state.userClubId)
+          .sort((a, b) => b.reputation - a.reputation || a.id.localeCompare(b.id));
+        let surplus = there.length + (state.clubs[state.userClubId]?.divisionId === below.id ? 1 : 0) - below.teamCount;
+        for (const c of there) {
+          if (missing === 0 || surplus <= 0) break;
+          c.divisionId = division.id;
+          missing--;
+          surplus--;
+        }
+      }
+      if (missing > 0) addGenericClubs(state, division, missing, nextYear);
     }
   }
+}
 
-  // 3. Jogadores: evolução, reformas, um ano mais velhos e jovens da formação.
+/**
+ * Fecha a época: subidas e descidas, envelhecimento, formação e nova época.
+ * Devolve o resumo da época que acabou.
+ */
+export function startNextSeason(state: GameState): SeasonSummary {
+  if (!state.season.finished) throw new Error('A época ainda não acabou');
+  const outcomes = new Map<string, DivisionOutcome>();
+  for (const division of Object.values(state.divisions)) {
+    if (seriesOf(state, division.id).length > 0) outcomes.set(division.id, divisionOutcome(state, division));
+  }
+  const summary = summarize(state, outcomes);
+  state.history.push(summary);
+  addMessage(state, 'board', summary.user.objectiveMet ? 'Objetivo cumprido!' : 'Objetivo falhado', {
+    body: summary.user.promoted
+      ? `Subida de divisão! A direção está radiante.`
+      : summary.user.objectiveMet
+        ? `A direção está satisfeita com o ${summary.user.position}.º lugar.`
+        : `A direção está desiludida: o ${summary.user.position}.º lugar não chega.`,
+  });
+  const userDivision = summary.divisions[0];
+  if (userDivision?.table[0]) addMessage(state, 'league', `${userDivision.table[0].name} é campeão da ${userDivision.name}`);
+  for (const comp of state.season.competitions) {
+    if (comp.kind !== 'cup' || !comp.clubIds.includes(state.userClubId)) continue;
+    const winner = comp.knockout?.winners[0];
+    if (winner) addMessage(state, 'league', `${state.clubs[winner]?.name ?? winner} vence a ${comp.name}`);
+  }
+  const scorer = summary.topScorers[0];
+  if (scorer) addMessage(state, 'league', `Melhor marcador: ${scorer.name} (${scorer.clubName}), ${scorer.goals} golos`);
+  const nextYear = state.season.year + 1;
+
+  // 1. Mudanças de divisão e contas certas em cada divisão.
+  applyMoves(state, outcomes);
+  balanceDivisions(state, nextYear);
+
+  // 2. Jogadores: evolução, reformas, um ano mais velhos e jovens da formação.
   developAll(state);
   developmentReport(state);
   const retired = retirements(state);
   if (retired.length > 0) addMessage(state, 'assistant', `Retiram-se do futebol: ${retired.join(', ')}.`);
   ageAndYouth(state, nextYear);
 
-  // 4. O onze escolhido perde quem saiu do clube.
+  // 3. O onze escolhido perde quem saiu do clube.
   if (state.userLineup) {
     const stays = (id: string | null) => !!id && state.players[id]?.clubId === state.userClubId;
     state.userLineup.slots = state.userLineup.slots.map((id) => (stays(id) ? id : null));
@@ -760,10 +1078,12 @@ export function startNextSeason(state: GameState): SeasonSummary {
   state.trainingLog = { ...EMPTY_TRAINING_LOG };
   state.dressing = { benchStreak: {}, lastTalk: {}, promises: {} };
 
-  // 5. Nova época.
+  // 4. Nova época.
   startSeason(state, nextYear);
   addMessage(state, 'board', `Começa a época ${seasonLabel(nextYear)}`, {
     body: `Objetivo da direção: ${OBJECTIVE_LABELS[state.season.objective].toLowerCase()}.`,
   });
   return summary;
 }
+
+export { allFinished, compFinished };

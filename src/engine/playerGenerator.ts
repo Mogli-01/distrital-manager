@@ -113,6 +113,8 @@ interface PlayerBase {
   nationality: string;
   position: Position;
   origin: Player['origin'];
+  /** O jogador pediu para não aparecer com o nome verdadeiro. */
+  anonymized?: boolean;
 }
 
 function completePlayer(base: PlayerBase, ctx: ClubContext): Player {
@@ -138,7 +140,7 @@ function completePlayer(base: PlayerBase, ctx: ClubContext): Player {
       expires: `${ctx.seasonEndYear + rng.int(0, 2)}-06-30`,
     },
     clubId: ctx.clubId,
-    anonymized: false,
+    anonymized: base.anonymized ?? false,
   };
 }
 

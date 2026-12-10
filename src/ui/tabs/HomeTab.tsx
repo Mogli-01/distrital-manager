@@ -1,13 +1,16 @@
 import { useMemo } from 'react';
 import type { Club } from '../../data/schemas';
 import {
-  competitionOf,
+  fixtureLabel,
   OBJECTIVE_LABELS,
   opponentReport,
   seasonLabel,
   standings,
   teamSheet,
+  userCalendar,
   userFixture,
+  userNextFixture,
+  type FixtureSetup,
   type GameState,
 } from '../../engine/season';
 import { displayName } from '../../engine/match/engine';
@@ -31,6 +34,7 @@ export function HomeTab() {
   const pendingTalks = game.inbox.filter((m) => m.talk && m.talk.answer === null);
 
   const next = userFixture(game);
+  const upcoming = useMemo(() => userNextFixture(game), [game]);
   const table = useMemo(() => standings(game, game.clubs[game.userClubId]!.divisionId), [game]);
   const position = table.findIndex((r) => r.clubId === game.userClubId) + 1;
   const replaced = useMemo(() => teamSheet(game, game.userClubId).replaced, [game]);
@@ -44,8 +48,12 @@ export function HomeTab() {
   const mainLabel = game.season.finished
     ? `Começar época ${seasonLabel(game.season.year + 1)}`
     : busy
-      ? 'A jogar a jornada…'
-      : 'Continuar';
+      ? 'A jogar…'
+      : next
+        ? 'Continuar'
+        : upcoming
+          ? 'Avançar até ao próximo jogo'
+          : 'Avançar até ao fim da época';
 
   return (
     <section>
@@ -62,11 +70,11 @@ export function HomeTab() {
             formação.
           </p>
         </div>
-      ) : next ? (
-        <NextMatchCard game={game} />
+      ) : upcoming ? (
+        <NextMatchCard game={game} setup={upcoming} today={!!next} />
       ) : (
         <div className="card">
-          <p>A tua equipa folga nesta jornada.</p>
+          <p>A tua equipa já não tem jogos esta época. Faltam jogos de outras provas.</p>
         </div>
       )}
 
@@ -129,14 +137,18 @@ export function HomeTab() {
   );
 }
 
-function NextMatchCard({ game }: { game: GameState }) {
-  const next = userFixture(game)!;
-  const f = next.fixture;
+function NextMatchCard({ game, setup, today }: { game: GameState; setup: FixtureSetup; today: boolean }) {
+  const f = setup.fixture;
   const home = f.homeClubId === game.userClubId;
   return (
     <div className="card">
       <p className="muted small">
-        Jornada {f.round} · {dateLabel(f.date)} · {home ? 'em casa' : 'fora'}
+        {today ? '' : 'Próximo jogo · '}
+        {fixtureLabel(game, setup)}
+      </p>
+      <p className="muted small">
+        {dateLabel(f.date)} · {home ? 'em casa' : 'fora'}
+        {setup.knockout ? ' · eliminatória (prolongamento e penáltis se houver empate)' : ''}
       </p>
       <Fixture game={game} home={f.homeClubId} away={f.awayClubId} />
     </div>
@@ -198,6 +210,8 @@ function SeasonEndCard() {
   return (
     <div className={`card ${s.user.objectiveMet ? 'highlight' : 'bad'}`}>
       <strong>Época {seasonLabel(s.year)} terminada</strong>
+      {s.user.promoted && <p className="accent">⬆ Subida de divisão!</p>}
+      {s.user.relegated && <p className="bad-text">⬇ Descida de divisão.</p>}
       <p>
         {s.user.position}.º na {s.user.divisionName}.{' '}
         {s.user.objective &&
@@ -213,23 +227,27 @@ function SeasonEndCard() {
 }
 
 function LastResults({ game }: { game: GameState }) {
-  const comp = competitionOf(game, game.userClubId);
-  if (!comp) return null;
-  const mine = comp.fixtures
-    .filter((f) => comp.results[f.id] && (f.homeClubId === game.userClubId || f.awayClubId === game.userClubId))
-    .sort((a, b) => b.round - a.round)
-    .slice(0, 5);
+  const mine = useMemo(
+    () =>
+      userCalendar(game)
+        .filter((x) => x.result)
+        .reverse()
+        .slice(0, 5),
+    [game],
+  );
   if (mine.length === 0) return null;
   return (
     <>
       <h2>Últimos resultados</h2>
       <ul className="list">
-        {mine.map((f) => {
-          const r = comp.results[f.id]!;
+        {mine.map(({ setup, result, label }) => {
+          const f = setup.fixture;
+          const r = result!;
           const home = f.homeClubId === game.userClubId;
           const gf = home ? r.homeGoals : r.awayGoals;
           const ga = home ? r.awayGoals : r.homeGoals;
-          const res = gf > ga ? 'V' : gf === ga ? 'E' : 'D';
+          const pens = r.penalties ? (home ? r.penalties.home > r.penalties.away : r.penalties.away > r.penalties.home) : null;
+          const res = gf > ga || pens === true ? 'V' : gf < ga || pens === false ? 'D' : 'E';
           const opp = game.clubs[home ? f.awayClubId : f.homeClubId];
           return (
             <li key={f.id} className="row static">
@@ -239,10 +257,17 @@ function LastResults({ game }: { game: GameState }) {
                 <span className="row-title">
                   {home ? 'vs' : '@'} {opp?.shortName}
                 </span>
-                <span className="muted small">Jornada {f.round}</span>
+                <span className="muted small ellipsis">{label}</span>
               </span>
               <strong>
                 {r.homeGoals} – {r.awayGoals}
+                {r.penalties && (
+                  <span className="muted small">
+                    {' '}
+                    (g.p. {r.penalties.home}-{r.penalties.away})
+                  </span>
+                )}
+                {r.extraTime && !r.penalties && <span className="muted small"> (a.p.)</span>}
               </strong>
             </li>
           );

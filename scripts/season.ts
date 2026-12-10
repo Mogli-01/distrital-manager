@@ -2,38 +2,32 @@
 // Simula épocas seguidas no terminal e mostra classificações, subidas e descidas.
 // Ex.: npm run season 3 grandolense 7
 
-import { readdirSync, readFileSync } from 'node:fs';
-import { join } from 'node:path';
 import { isDeepStrictEqual } from 'node:util';
-import { loadWorld } from '../src/data/loader';
+import { loadDiskWorld } from './worldFiles';
 import { validateSave } from '../src/data/saveFile';
 import { divisionQuality, newGame, playRestOfSeason, seasonLabel, serializeGame, startNextSeason } from '../src/engine/season';
 import { overallFor } from '../src/engine/overall';
 
-const dataDir = join(import.meta.dirname, '..', 'src', 'data');
-const league = JSON.parse(readFileSync(join(dataDir, 'leagues', 'af-setubal-1div-2026-27.json'), 'utf8'));
-const squads: Record<string, unknown> = {};
-for (const f of readdirSync(join(dataDir, 'squads')).filter((f) => f.endsWith('.json'))) {
-  squads[f.replace(/\.json$/, '')] = JSON.parse(readFileSync(join(dataDir, 'squads', f), 'utf8'));
-}
-
 const [seasonsArg = '3', clubId = 'grandolense', seedArg = '2026'] = process.argv.slice(2);
-const world = loadWorld(league, squads);
+const world = loadDiskWorld();
 const state = newGame({ world, userClubId: clubId, managerName: 'Treinador', seed: Number(seedArg) });
 
-const baseDivision = world.division.id;
+const baseDivision = state.clubs[clubId]!.divisionId;
+const baseName = state.divisions[baseDivision]!.name;
 const ages = () => {
   const ps = Object.values(state.players);
   return (ps.reduce((s, p) => s + p.age, 0) / ps.length).toFixed(1);
 };
-console.log(`Qualidade média da ${world.division.name}: ${divisionQuality(state, baseDivision)} (idade média ${ages()})`);
+console.log(`Qualidade média da ${baseName}: ${divisionQuality(state, baseDivision)} (idade média ${ages()})`);
 
 const t0 = performance.now();
 for (let i = 0; i < Number(seasonsArg); i++) {
   const year = state.season.year;
+  const ts = performance.now();
   playRestOfSeason(state);
+  const tp = performance.now();
   const summary = startNextSeason(state);
-  console.log(`\n=== Época ${seasonLabel(year)} ===`);
+  console.log(`\n=== Época ${seasonLabel(year)} === (${((tp - ts) / 1000).toFixed(1)} s a jogar, ${((performance.now() - tp) / 1000).toFixed(1)} s a fechar; ${Object.keys(state.players).length} jogadores)`);
   for (const d of summary.divisions) {
     console.log(`\n${d.name}`);
     d.table.forEach((r, idx) => {
@@ -46,13 +40,14 @@ for (let i = 0; i < Number(seasonsArg); i++) {
     });
   }
   console.log(`\nMelhores marcadores: ${summary.topScorers.slice(0, 3).map((s) => `${s.name} (${s.clubName}) ${s.goals}`).join(', ')}`);
-  console.log(`O teu clube: ${summary.user.position}.º na ${summary.user.divisionName}`);
+  console.log(`O teu clube: ${summary.user.position}.º na ${summary.user.divisionName}${summary.user.promoted ? ' (SOBE)' : summary.user.relegated ? ' (DESCE)' : ''}`);
+  console.log(`Vencedores: ${(summary.champions ?? []).filter((c) => !c.competition.includes('Divisão') || c.competition.includes('Setúbal')).map((c) => `${c.competition}: ${c.clubName}`).join(' | ')}`);
   const ups = Object.entries(state.progress).sort((a, b) => b[1] - a[1]).slice(0, 3)
     .map(([id, d]) => { const p = state.players[id] ?? state.juniors[id]; return p ? `${p.name} ${p.age - 1}a ${d > 0 ? '+' : ''}${d} (→${overallFor(p.attributes, p.position)})` : id; });
   const downs = Object.entries(state.progress).filter(([id]) => state.players[id]).sort((a, b) => a[1] - b[1]).slice(0, 3)
     .map(([id, d]) => { const p = state.players[id] ?? state.juniors[id]; return p ? `${p.name} ${p.age - 1}a ${d}` : id; });
   console.log(`Evolução: ${ups.join(', ')} | Quedas: ${downs.join(', ')}`);
-  console.log(`Qualidade média da ${world.division.name}: ${divisionQuality(state, baseDivision)} (idade média ${ages()})`);
+  console.log(`Qualidade média da ${baseName}: ${divisionQuality(state, baseDivision)} (idade média ${ages()})`);
 }
 
 // A gravação tem de voltar igual depois de gravar e carregar.

@@ -6,6 +6,7 @@ export {
   stepMatch,
   finishMatch,
   simulateMatch,
+  knockoutWinner,
   currentClock,
   totalSteps,
   displayName,
@@ -16,3 +17,4 @@ export {
   type LiveTeamView,
 } from './engine';
 export { ROLES, ROLE_IDS, ROLES_BY_POSITION, defaultRole, validRole, type RoleId, type RoleDef } from './roles';
+export { quickMatch, QUICK_PARAMS, type QuickResult } from './quick';

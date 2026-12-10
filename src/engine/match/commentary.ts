@@ -4,6 +4,7 @@ import type { Rng } from '../rng';
 
 export type CommentaryKey =
   | 'kickoff' | 'halftime' | 'fulltime'
+  | 'extraTime' | 'shootoutStart' | 'shootoutScored' | 'shootoutMissed' | 'shootoutSaved' | 'shootoutWin'
   | 'goal' | 'goalAssisted' | 'goalHeader' | 'goalPenalty' | 'goalFreeKick'
   | 'miss' | 'missHeader' | 'missFreeKick' | 'save' | 'saveHeader' | 'saveFreeKick'
   | 'corner' | 'foul' | 'yellow' | 'secondYellow' | 'red'
@@ -18,6 +19,30 @@ const LINES: Record<CommentaryKey, readonly string[]> = {
   halftime: [
     'Intervalo. As equipas recolhem aos balneários.',
     'Fim da primeira parte.',
+  ],
+  extraTime: [
+    'Empate no fim dos 90 minutos. Vamos para prolongamento!',
+    'Tudo igual! O jogo segue para o prolongamento.',
+  ],
+  shootoutStart: [
+    'Continua empatado. Vai decidir-se nos penáltis!',
+    'Fim do prolongamento sem vencedor: desempate por grandes penalidades.',
+  ],
+  shootoutScored: [
+    '{p} marca no desempate.',
+    '{p} não falha: golo.',
+  ],
+  shootoutMissed: [
+    '{p} atira para fora no desempate!',
+    '{p} falha! A bola vai por cima.',
+  ],
+  shootoutSaved: [
+    '{a} defende o penálti de {p}!',
+    'Que defesa de {a} ao remate de {p}!',
+  ],
+  shootoutWin: [
+    'O {t} vence nos penáltis e segue em frente!',
+    'Acabou! O {t} ganha o desempate!',
   ],
   fulltime: [
     'Apito final! Acabou o jogo.',

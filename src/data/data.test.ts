@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { buildRealSquad, generateSquad } from '../engine/playerGenerator';
 import leagueJson from './leagues/af-setubal-1div-2026-27.json';
-import { loadBundledWorld } from './bundled';
+import { bundledFiles, loadBundledWorld } from './bundled';
 import { loadWorld } from './loader';
 import { calculateOverall, LeagueFileSchema, PlayerSchema, SquadFileSchema } from './schemas';
 
@@ -72,15 +72,16 @@ describe('plantéis', () => {
     expect(r.success).toBe(false);
   });
 
-  it('um plantel inválido não parte o carregamento: avisa e gera plantel', () => {
-    const world = loadWorld(leagueJson, { grandolense: [{ name: 'Sem posição', number: 1, age: 20 }] });
+  it('um plantel inválido não parte o carregamento: avisa e o plantel fica para gerar', () => {
+    const world = loadWorld({ ...bundledFiles(), squadFiles: { grandolense: [{ name: 'Sem posição', number: 1, age: 20 }] } });
     expect(world.warnings.some((w) => w.includes('grandolense'))).toBe(true);
-    expect(world.playersByClub.grandolense).toHaveLength(22);
+    expect(world.playersByClub.grandolense).toBeUndefined();
   });
 
   it('um plantel válido é usado em vez do gerado', () => {
-    const world = loadWorld(leagueJson, {
-      grandolense: [{ name: 'Rui Costa', number: 1, position: 'GR', age: 30 }],
+    const world = loadWorld({
+      ...bundledFiles(),
+      squadFiles: { grandolense: [{ name: 'Rui Costa', number: 1, position: 'GR', age: 30 }] },
     });
     expect(world.warnings).toEqual([]);
     expect(world.playersByClub.grandolense).toHaveLength(1);

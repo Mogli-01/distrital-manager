@@ -1,6 +1,8 @@
 import { useEffect } from 'react';
 import { useNavStore } from '../store/useNavStore';
+import { useWorldStore } from '../store/useWorldStore';
 import { AboutScreen } from './screens/AboutScreen';
+import { EditorScreen } from './screens/EditorScreen';
 import { GameScreen } from './screens/GameScreen';
 import { LoadScreen } from './screens/LoadScreen';
 import { NewGameScreen } from './screens/NewGameScreen';
@@ -14,6 +16,11 @@ export function App() {
     window.scrollTo(0, 0);
   }, [screen]);
 
+  // Alterações do Editor e pacotes importados (para os jogos novos).
+  useEffect(() => {
+    void useWorldStore.getState().init();
+  }, []);
+
   switch (screen) {
     case 'newGame':
       return <NewGameScreen />;
@@ -23,6 +30,8 @@ export function App() {
       return <SettingsScreen />;
     case 'about':
       return <AboutScreen />;
+    case 'editor':
+      return <EditorScreen />;
     case 'game':
       return <GameScreen />;
     default:

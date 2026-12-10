@@ -1,14 +1,25 @@
 export * from './types';
-export { roundRobinPairs, buildFixtures, matchDates } from './calendar';
+export { roundRobinPairs, buildFixtures, matchDates, cupDates, sundaysAfter, daysBetween, weekdayOf } from './calendar';
 export { computeStandings, type StandingRow, type FormResult } from './standings';
 export {
   newGame,
+  jobOffers,
+  worldDivisions,
+  playDay,
   playRound,
+  advanceToUserMatch,
   playRestOfSeason,
+  divisionOutcome,
   startNextSeason,
   standings,
   nextRoundFixtures,
+  dayFixtures,
+  nextMatchDate,
   userFixture,
+  userNextFixture,
+  userCalendar,
+  fixtureLabel,
+  leagueProgress,
   buildMatchInput,
   teamInput,
   clubPlayers,
@@ -24,6 +35,7 @@ export {
   JUNIOR_MAX_AGE,
   promoteJunior,
   releaseJunior,
+  DAILY_RECOVERY,
   type NewGameWorld,
   type PlayedMatch,
 } from './game';
@@ -81,3 +93,30 @@ export {
   type SeasonPlay,
 } from './development';
 export { assistantLineup, opponentReport, recentForm, type OpponentReport, type FormLetter } from './assistant';
+export {
+  compById,
+  compFinished,
+  leagueCompOf,
+  seriesOf,
+  stageOf,
+  standingsOf,
+  stageQualifiers,
+  knockoutRoundName,
+  knockoutRounds,
+  createCompetitions,
+  nextDate,
+  prepareNextDay,
+} from './competitions';
+export {
+  topDivisionOf,
+  divisionBelowFor,
+  divisionsBelow,
+  detailedDivisions,
+  splitSeries,
+  clubStrength,
+  squadOveralls,
+  ensureSquad,
+  clubsWithSquads,
+  SERIES_LETTERS,
+} from './pyramid';
+export { totalPromotions, promotionPlaces } from './objectives';

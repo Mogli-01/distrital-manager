@@ -3,7 +3,7 @@
 import type { Player } from '../../data/schemas';
 import type { Formation } from '../match/types';
 import { overallFor } from '../overall';
-import { competitionOf, standings, userFixture } from './game';
+import { competitionOf, standings, userNextFixture } from './game';
 import { teamSheet } from './lineupEdit';
 import type { GameState, UserLineup } from './types';
 
@@ -78,12 +78,12 @@ const points = (form: readonly FormLetter[]) => form.reduce((s, l) => s + (l ===
 
 /** Relatório do próximo adversário do clube do jogador (null se não houver jogo). */
 export function opponentReport(state: GameState): OpponentReport | null {
-  const setup = userFixture(state);
+  const setup = userNextFixture(state);
   if (!setup) return null;
   const { fixture } = setup;
   const home = fixture.homeClubId === state.userClubId;
   const clubId = home ? fixture.awayClubId : fixture.homeClubId;
-  const table = standings(state, setup.divisionId);
+  const table = setup.knockout ? [] : standings(state, setup.compId);
   const idx = table.findIndex((r) => r.clubId === clubId);
   const row = idx >= 0 ? table[idx]! : null;
   const form = recentForm(state, clubId);

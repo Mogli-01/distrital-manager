@@ -6,7 +6,7 @@ import { migrateSave, SaveError } from '../engine/season/save';
 import type { GameState } from '../engine/season/types';
 import { FORMATIONS } from '../engine/match/types';
 import { ROLE_IDS } from '../engine/match/roles';
-import { ClubSchema, DivisionSchema, FixtureSchema, PlayerSchema } from './schemas';
+import { AssociationSchema, ClubSchema, CupSchema, DivisionSchema, FixtureSchema, PlayerSchema } from './schemas';
 
 const level3 = z.union([z.literal(-1), z.literal(0), z.literal(1)]);
 const TacticSchema = z.object({
@@ -34,6 +34,8 @@ export const GameStateSchema = z.object({
   managerName: z.string(),
   userClubId: z.string(),
   divisions: z.record(z.string(), DivisionSchema),
+  associations: z.array(AssociationSchema),
+  cups: z.array(CupSchema),
   clubs: z.record(z.string(), ClubSchema),
   players: z.record(z.string(), PlayerSchema),
   status: z.record(z.string(), z.object({ injury: nonNeg, suspension: nonNeg, yellows: nonNeg })),
@@ -71,16 +73,42 @@ export const GameStateSchema = z.object({
     seed: nonNeg,
     competitions: z.array(
       z.object({
-        divisionId: z.string(),
+        id: z.string(),
+        name: z.string(),
+        kind: z.enum(['league', 'stage', 'cup']),
+        divisionId: z.string().nullable(),
+        series: nonNeg,
         clubIds: z.array(z.string()),
         fixtures: z.array(FixtureSchema),
-        results: z.record(z.string(), z.object({ homeGoals: nonNeg, awayGoals: nonNeg })),
+        results: z.record(
+          z.string(),
+          z.object({
+            homeGoals: nonNeg,
+            awayGoals: nonNeg,
+            extraTime: z.boolean().optional(),
+            penalties: z.object({ home: nonNeg, away: nonNeg }).optional(),
+          }),
+        ),
         teamOfRound: z.record(z.string(), z.array(z.string())),
+        detailed: z.boolean(),
+        knockout: z
+          .object({
+            dates: z.array(z.string()),
+            entries: z.record(z.string(), z.array(z.string())),
+            alive: z.array(z.string()),
+            byes: z.array(z.string()),
+            round: nonNeg,
+            stopAt: int.min(1),
+            winners: z.array(z.string()),
+          })
+          .optional(),
       }),
     ),
     nextRound: int.min(1),
+    date: z.string(),
     finished: z.boolean(),
     objective: ObjectiveSchema,
+    reviewDone: z.boolean(),
   }),
   seasonStats: z.record(
     z.string(),
@@ -102,7 +130,10 @@ export const GameStateSchema = z.object({
         position: int,
         objective: ObjectiveSchema.optional(),
         objectiveMet: z.boolean().optional(),
+        promoted: z.boolean().optional(),
+        relegated: z.boolean().optional(),
       }),
+      champions: z.array(z.object({ competition: z.string(), clubName: z.string() })).optional(),
     }),
   ),
   inbox: z.array(

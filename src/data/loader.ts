@@ -1,65 +1,149 @@
-// Carrega a liga, valida com Zod e monta os plantéis:
-// usa src/data/squads/<clubId>.json quando existe; senão gera o plantel.
+// Monta o mundo a partir da pirâmide (src/data/pyramid/), dos clubes reais
+// (src/data/leagues/) e dos plantéis reais (src/data/squads/), tudo validado com Zod.
+// As divisões sem clubes reais suficientes ficam completas com clubes genéricos.
 // Sem dependências do Vite: corre no browser, no Vitest e em scripts Node.
 
-import { buildRealSquad, generateSquad, type ClubContext } from '../engine/playerGenerator';
+import { buildRealSquad, type ClubContext } from '../engine/playerGenerator';
+import { createGenericClubs } from '../engine/season/generic';
 import {
-  LeagueFileSchema,
+  ClubsFileSchema,
+  PyramidFileSchema,
   SquadFileSchema,
+  type Association,
   type Club,
+  type Cup,
   type Division,
   type Player,
+  type PyramidFile,
 } from './schemas';
 
 export interface World {
   season: string;
-  division: Division;
+  associations: Association[];
+  divisions: Division[];
+  cups: Cup[];
   clubs: Club[];
+  /** Plantéis reais (só dos clubes com ficheiro); os outros são gerados quando são precisos. */
   playersByClub: Record<string, Player[]>;
-  /** Problemas encontrados nos ficheiros de plantel (em PT-PT). */
+  /** Problemas encontrados nos ficheiros (em PT-PT). */
   warnings: string[];
 }
 
-function formatIssues(error: { issues: readonly { path: readonly PropertyKey[]; message: string }[] }): string {
-  return error.issues.map((i) => `${i.path.map(String).join('.') || '(raiz)'}: ${i.message}`).join('; ');
+export interface WorldFiles {
+  pyramid: unknown;
+  /** Conteúdo dos ficheiros de clubes (um por divisão). */
+  clubFiles: readonly unknown[];
+  /** Plantéis reais por clubId. */
+  squadFiles: Record<string, unknown>;
 }
 
-/** Monta o mundo a partir do ficheiro da liga e dos ficheiros de plantel (por clubId). */
-export function loadWorld(rawLeague: unknown, squadFiles: Record<string, unknown>): World {
-  const parsed = LeagueFileSchema.safeParse(rawLeague);
-  if (!parsed.success) {
-    throw new Error(`Ficheiro de liga inválido: ${formatIssues(parsed.error)}`);
-  }
-  const { season, division, clubs } = parsed.data;
-  const seasonEndYear = Number(season.slice(0, 4)) + 1;
-  const warnings: string[] = [];
-  const clubIds = new Set(clubs.map((c) => c.id));
+type Issue = { path: readonly PropertyKey[]; message: string };
 
-  for (const fileId of Object.keys(squadFiles)) {
-    if (!clubIds.has(fileId)) warnings.push(`squads/${fileId}.json não corresponde a nenhum clube.`);
-  }
+export function formatIssues(error: { issues: readonly Issue[] }, max = 5): string {
+  const lines = error.issues.slice(0, max).map((i) => `${i.path.map(String).join('.') || '(raiz)'}: ${i.message}`);
+  const more = error.issues.length > max ? ` (e mais ${error.issues.length - max})` : '';
+  return lines.join('; ') + more;
+}
 
+export function parsePyramid(raw: unknown): PyramidFile {
+  const parsed = PyramidFileSchema.safeParse(raw);
+  if (!parsed.success) throw new Error(`Ficheiro da pirâmide inválido: ${formatIssues(parsed.error)}`);
+  return parsed.data;
+}
+
+/** Clubes reais de todos os ficheiros, verificados contra a pirâmide. */
+function realClubs(pyramid: PyramidFile, clubFiles: readonly unknown[], warnings: string[]): Club[] {
+  const divisions = new Map(pyramid.divisions.map((d) => [d.id, d]));
+  const byId = new Map<string, Club>();
+  clubFiles.forEach((raw, i) => {
+    const parsed = ClubsFileSchema.safeParse(raw);
+    if (!parsed.success) {
+      throw new Error(`Ficheiro de clubes n.º ${i + 1} inválido: ${formatIssues(parsed.error)}`);
+    }
+    for (const club of parsed.data.clubs) {
+      if (!divisions.has(club.divisionId)) {
+        warnings.push(`${club.name}: a divisão ${club.divisionId} não existe na pirâmide; clube ignorado.`);
+        continue;
+      }
+      if (byId.has(club.id)) throw new Error(`O clube ${club.id} aparece duas vezes.`);
+      byId.set(club.id, club);
+    }
+  });
+  return [...byId.values()];
+}
+
+/** Divisões completas: clubes reais primeiro, o resto genérico. */
+function fillDivisions(pyramid: PyramidFile, real: Club[], warnings: string[]): Club[] {
+  const year = Number(pyramid.season.slice(0, 4));
+  const assocs = [...pyramid.associations].sort((a, b) => a.order - b.order).map((a) => a.name);
+  const takenIds = new Set(real.map((c) => c.id));
+  const takenPlaces = new Set(real.map((c) => c.town));
+  const clubs: Club[] = [];
+  pyramid.divisions.forEach((division, d) => {
+    let mine = real.filter((c) => c.divisionId === division.id);
+    if (mine.length > division.teamCount) {
+      warnings.push(
+        `${division.name}: há ${mine.length} clubes para ${division.teamCount} lugares; ficam de fora ${mine
+          .slice(division.teamCount)
+          .map((c) => c.name)
+          .join(', ')}.`,
+      );
+      mine = mine.slice(0, division.teamCount);
+    }
+    clubs.push(...mine);
+    const missing = division.teamCount - mine.length;
+    if (missing <= 0) return;
+    const generic = createGenericClubs(division, missing, year, takenIds, takenPlaces, 0, (i) =>
+      division.association ?? assocs[(i * 7 + d * 3) % assocs.length]!,
+    );
+    for (const c of generic) {
+      takenIds.add(c.id);
+      takenPlaces.add(c.town);
+    }
+    clubs.push(...generic);
+  });
+  return clubs;
+}
+
+/** Plantéis reais dos clubes com ficheiro (atributos estimados). */
+function realSquads(world: Omit<World, 'playersByClub'>, squadFiles: Record<string, unknown>): Record<string, Player[]> {
+  const seasonEndYear = Number(world.season.slice(0, 4)) + 1;
+  const clubs = new Map(world.clubs.map((c) => [c.id, c]));
+  const divisions = new Map(world.divisions.map((d) => [d.id, d]));
   const playersByClub: Record<string, Player[]> = {};
-  for (const club of clubs) {
-    const ctx: ClubContext = {
-      clubId: club.id,
-      divisionLevel: division.level,
-      reputation: club.reputation,
-      seasonEndYear,
-    };
-    const raw = squadFiles[club.id];
-    if (raw === undefined) {
-      playersByClub[club.id] = generateSquad(ctx);
+  for (const [clubId, raw] of Object.entries(squadFiles)) {
+    const club = clubs.get(clubId);
+    if (!club) {
+      world.warnings.push(`squads/${clubId}.json não corresponde a nenhum clube.`);
       continue;
     }
     const squad = SquadFileSchema.safeParse(raw);
-    if (squad.success) {
-      playersByClub[club.id] = buildRealSquad(squad.data, ctx);
-    } else {
-      warnings.push(`squads/${club.id}.json inválido, plantel gerado em vez dele. ${formatIssues(squad.error)}`);
-      playersByClub[club.id] = generateSquad(ctx);
+    if (!squad.success) {
+      world.warnings.push(`squads/${clubId}.json inválido, o plantel vai ser gerado. ${formatIssues(squad.error)}`);
+      continue;
     }
+    const ctx: ClubContext = {
+      clubId,
+      divisionLevel: divisions.get(club.divisionId)!.level,
+      reputation: club.reputation,
+      seasonEndYear,
+    };
+    playersByClub[clubId] = buildRealSquad(squad.data, ctx);
   }
+  return playersByClub;
+}
 
-  return { season, division, clubs, playersByClub, warnings };
+export function loadWorld({ pyramid: rawPyramid, clubFiles, squadFiles }: WorldFiles): World {
+  const pyramid = parsePyramid(rawPyramid);
+  const warnings: string[] = [];
+  const real = realClubs(pyramid, clubFiles, warnings);
+  const base = {
+    season: pyramid.season,
+    associations: [...pyramid.associations].sort((a, b) => a.order - b.order),
+    divisions: pyramid.divisions,
+    cups: pyramid.cups,
+    clubs: fillDivisions(pyramid, real, warnings),
+    warnings,
+  };
+  return { ...base, playersByClub: realSquads(base, squadFiles) };
 }

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { loadBundledWorld } from '../../data/bundled';
+import { loadBundledLeague } from '../../data/bundled';
 import { parseSave } from '../../data/saveFile';
 import { FORMATION_SLOTS } from '../match/tactics';
 import { createMatch, finishMatch, liveTeam, stepMatch } from '../match/engine';
@@ -18,7 +18,7 @@ import { serializeGame } from './save';
 import type { GameState } from './types';
 
 const fresh = (seed = 1, club = 'grandolense'): GameState =>
-  newGame({ world: loadBundledWorld(), userClubId: club, managerName: 'Teste', seed });
+  newGame({ world: loadBundledLeague(), userClubId: club, managerName: 'Teste', seed });
 
 describe('onze do jogador', () => {
   it('sem escolhas, a ficha é o melhor onze e 7 suplentes', () => {
@@ -77,7 +77,7 @@ describe('condição física', () => {
     const state = fresh(2);
     const played = playRound(state);
     const mine = played.find((m) => m.setup.fixture.homeClubId === state.userClubId || m.setup.fixture.awayClubId === state.userClubId)!;
-    const [id, end] = Object.entries(mine.output.fitness).sort((a, b) => a[1] - b[1])[0]!;
+    const [id, end] = Object.entries(mine.output!.fitness).sort((a, b) => a[1] - b[1])[0]!;
     expect(end).toBeLessThan(100);
     expect(state.players[id]!.fitness).toBe(Math.min(100, end + WEEKLY_RECOVERY));
   });
@@ -85,14 +85,14 @@ describe('condição física', () => {
 
 describe('objetivos da direção', () => {
   it('o clube mais reputado luta pela subida e o menos reputado pela manutenção', () => {
-    const world = loadBundledWorld();
+    const world = loadBundledLeague();
     const byRep = [...world.clubs].sort((a, b) => b.reputation - a.reputation);
-    expect(objectiveFor(world.clubs, world.division, byRep[0]!.id)).toBe('promotion');
-    expect(objectiveFor(world.clubs, world.division, byRep.at(-1)!.id)).toBe('survive');
+    expect(objectiveFor(world.clubs, world.divisions[0]!, byRep[0]!.id)).toBe('promotion');
+    expect(objectiveFor(world.clubs, world.divisions[0]!, byRep.at(-1)!.id)).toBe('survive');
   });
 
   it('avalia o objetivo pela posição final', () => {
-    const d = loadBundledWorld().division;
+    const d = loadBundledLeague().divisions[0]!;
     expect(objectiveMet('promotion', 2, 16, d, 2)).toBe(true);
     expect(objectiveMet('promotion', 3, 16, d, 2)).toBe(false);
     expect(objectiveMet('topHalf', 8, 16, d, 2)).toBe(true);

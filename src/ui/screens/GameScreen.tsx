@@ -1,5 +1,5 @@
 import { useEffect } from 'react';
-import { seasonLabel, totalRounds } from '../../engine/season';
+import { leagueProgress, seasonLabel } from '../../engine/season';
 import { useGameStore } from '../../store/useGameStore';
 import { useNavStore, type Tab } from '../../store/useNavStore';
 import { ErrorBanner } from '../components/common';
@@ -44,7 +44,7 @@ export function GameScreen() {
 
   const club = game.clubs[game.userClubId]!;
   const division = game.divisions[club.divisionId]!;
-  const played = Math.min(game.season.nextRound - 1, totalRounds(game));
+  const { played, total } = leagueProgress(game);
   const unread = game.inbox.filter((m) => !m.read).length;
 
   return (
@@ -55,7 +55,7 @@ export function GameScreen() {
           <div className="grow">
             <h1>{club.shortName}</h1>
             <p className="muted small">
-              {division.name} · {seasonLabel(game.season.year)} · J{played}/{totalRounds(game)}
+              {division.name} · {seasonLabel(game.season.year)} · J{played}/{total}
             </p>
           </div>
           <button

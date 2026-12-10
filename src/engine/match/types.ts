@@ -53,12 +53,16 @@ export interface MatchInput {
   away: TeamInput;
   /** Campo neutro: sem vantagem de jogar em casa. */
   neutralVenue?: boolean;
+  /** Eliminatória: se acabar empatado há prolongamento (2 x 15) e penáltis. */
+  knockout?: boolean;
 }
 
 export type MatchEventType =
   | 'kickoff'
   | 'halftime'
   | 'fulltime'
+  | 'extraTime'
+  | 'shootout'
   | 'goal'
   | 'shot'
   | 'save'
@@ -106,6 +110,10 @@ export interface MatchOutput {
   ratings: Record<string, number>;
   /** Condição física (0-100) no fim do jogo de cada jogador que entrou em campo. */
   fitness: Record<string, number>;
+  /** Houve prolongamento. */
+  extraTime?: boolean;
+  /** Desempate por penáltis (golos de cada equipa no desempate). */
+  penalties?: { home: number; away: number };
 }
 
 export type Intervention =
