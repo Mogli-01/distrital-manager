@@ -13,7 +13,8 @@ import {
   releaseJunior,
   saveTacticSlot,
   setSlotRole,
-  playRound,
+  advanceToUserMatch,
+  playDay,
   startNextSeason,
   userFixture,
   type FixtureSetup,
@@ -45,7 +46,7 @@ interface GameStore {
   lastMatch: PlayedMatch | null;
   lastSummary: SeasonSummary | null;
   error: string | null;
-  /** A simular uma jornada (os botões ficam desligados). */
+  /** A simular dias de jogo (os botões ficam desligados). */
   busy: boolean;
   /** Jogo do clube do jogador a decorrer no ecrã ao vivo. */
   live: FixtureSetup | null;
@@ -147,7 +148,8 @@ export const useGameStore = create<GameStore>((set, get) => {
       set({ busy: true });
       await yieldToBrowser();
       await update((g) => {
-        const played = playRound(g, userOutput);
+        // Se o jogador não joga no próximo dia, avança até ao seu próximo jogo.
+        const played = userFixture(g) ? playDay(g, userOutput) : advanceToUserMatch(g);
         const mine = played.find(
           (m) => m.setup.fixture.homeClubId === g.userClubId || m.setup.fixture.awayClubId === g.userClubId,
         );

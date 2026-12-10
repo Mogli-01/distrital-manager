@@ -2,7 +2,7 @@
 
 import { del, get, set } from 'idb-keyval';
 import { parseSave } from '../data/saveFile';
-import { seasonLabel, serializeGame, type GameState } from '../engine/season';
+import { leagueProgress, seasonLabel, serializeGame, type GameState } from '../engine/season';
 
 export const SLOTS = [1, 2, 3] as const;
 export type Slot = (typeof SLOTS)[number];
@@ -29,7 +29,7 @@ function metaOf(state: GameState, slot: Slot): SlotMeta {
     managerName: state.managerName,
     clubName: state.clubs[state.userClubId]?.name ?? state.userClubId,
     season: seasonLabel(state.season.year),
-    round: state.season.nextRound - 1,
+    round: leagueProgress(state).played,
     savedAt: new Date().toISOString(),
   };
 }
@@ -57,7 +57,7 @@ export async function deleteSlot(slot: Slot): Promise<void> {
 /** Descarrega a gravação como ficheiro .json. */
 export function exportToFile(state: GameState): void {
   const club = state.clubs[state.userClubId]?.shortName ?? 'jogo';
-  const name = `distrital-manager-${club}-${seasonLabel(state.season.year).replace('/', '-')}-j${state.season.nextRound - 1}.json`
+  const name = `distrital-manager-${club}-${seasonLabel(state.season.year).replace('/', '-')}-j${leagueProgress(state).played}.json`
     .toLowerCase()
     .replace(/\s+/g, '-');
   const url = URL.createObjectURL(new Blob([serializeGame(state)], { type: 'application/json' }));

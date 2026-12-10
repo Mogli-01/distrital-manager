@@ -56,6 +56,9 @@ export function StartScreen() {
         <button className="btn big" onClick={() => go('load')}>
           Carregar
         </button>
+        <button className="btn big" onClick={() => go('editor')}>
+          Editor
+        </button>
         <button className="btn big" onClick={() => go('settings')}>
           Definições
         </button>

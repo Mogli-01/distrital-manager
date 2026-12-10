@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { loadBundledWorld } from '../../data/bundled';
+import { loadBundledLeague } from '../../data/bundled';
 import { parseSave } from '../../data/saveFile';
 import type { Player } from '../../data/schemas';
 import { ATTRIBUTE_GROUPS } from '../constants';
@@ -38,7 +38,7 @@ import type { GameState } from './types';
 import type { MatchOutput } from '../match/types';
 
 const fresh = (seed = 1, club = 'grandolense'): GameState =>
-  newGame({ world: loadBundledWorld(), userClubId: club, managerName: 'Teste', seed });
+  newGame({ world: loadBundledLeague(), userClubId: club, managerName: 'Teste', seed });
 
 const squad = (state: GameState) => clubPlayers(state, state.userClubId);
 const ovr = (p: Player) => overallFor(p.attributes, p.position);

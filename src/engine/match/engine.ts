@@ -93,6 +93,12 @@ interface TeamState {
 export interface MatchState {
   readonly seed: number;
   readonly neutralVenue: boolean;
+  /** Eliminatória: empate dá prolongamento e penáltis. */
+  readonly knockout: boolean;
+  /** Já se está no prolongamento. */
+  extraTime: boolean;
+  /** Resultado do desempate por penáltis. */
+  shootout: { home: number; away: number } | null;
   readonly rng: Rng;
   readonly textRng: Rng;
   readonly teams: Record<Side, TeamState>;
@@ -157,6 +163,9 @@ export function createMatch(input: MatchInput, seed: number): MatchState {
   const s: MatchState = {
     seed,
     neutralVenue: input.neutralVenue ?? false,
+    knockout: input.knockout ?? false,
+    extraTime: false,
+    shootout: null,
     rng,
     textRng: createRng(deriveSeed(seed, 'commentary')),
     teams: {} as Record<Side, TeamState>,
@@ -195,8 +204,13 @@ export function createMatch(input: MatchInput, seed: number): MatchState {
 // ---------------------------------------------------------------- relógio
 
 /** Minuto do relógio e compensação de um passo (0 = primeiro minuto). */
-function clockAt(s: MatchState, step: number): { minute: number; extra: number; half: 1 | 2 } {
-  const [h1] = s.halfLength;
+function clockAt(s: MatchState, step: number): { minute: number; extra: number; half: 1 | 2 | 3 | 4 } {
+  const [h1, h2] = s.halfLength;
+  if (step >= h1 + h2) {
+    // Prolongamento: 2 partes de 15 minutos, sem compensação.
+    const m = 91 + (step - h1 - h2);
+    return { minute: m, extra: 0, half: m <= 105 ? 3 : 4 };
+  }
   if (step < h1) {
     const m = step + 1;
     return { minute: Math.min(m, 45), extra: Math.max(0, m - 45), half: 1 };
@@ -206,7 +220,7 @@ function clockAt(s: MatchState, step: number): { minute: number; extra: number; 
 }
 
 export function totalSteps(s: MatchState): number {
-  return s.halfLength[0] + s.halfLength[1];
+  return s.halfLength[0] + s.halfLength[1] + (s.extraTime ? EXTRA_TIME : 0);
 }
 
 /** Minuto atual para mostrar no ecrã (ex.: "45+2'"). */
@@ -635,12 +649,74 @@ export function stepMatch(s: MatchState, interventions: readonly Intervention[] 
     push(s, 'halftime', 'halftime');
     for (const t of Object.values(s.teams)) for (const op of t.onPitch) op.fitness = Math.min(100, op.fitness + 5);
   }
+  const level = s.teams.home.stats.goals === s.teams.away.stats.goals;
+  if (s.knockout && !s.extraTime && level && played === s.halfLength[0] + s.halfLength[1]) {
+    s.extraTime = true;
+    push(s, 'extraTime', 'extraTime');
+    for (const t of Object.values(s.teams)) for (const op of t.onPitch) op.fitness = Math.min(100, op.fitness + 3);
+  }
   if (played === totalSteps(s)) {
+    if (s.knockout && level) penaltyShootout(s);
     push(s, 'fulltime', 'fulltime');
     s.finished = true;
   }
   s.step = played;
   return s.events.slice(from);
+}
+
+const EXTRA_TIME = 30;
+
+/** Desempate por penáltis: 5 para cada lado e depois morte súbita. */
+function penaltyShootout(s: MatchState): void {
+  const rng = createRng(deriveSeed(s.seed, 'shootout'));
+  push(s, 'shootout', 'shootoutStart');
+  const takers = (side: Side) => {
+    const field = [...outfield(s.teams[side])].sort(
+      (a, b) =>
+        b.player.attributes.shooting + b.player.attributes.composure -
+          (a.player.attributes.shooting + a.player.attributes.composure) || a.player.id.localeCompare(b.player.id),
+    );
+    const gk = goalkeeper(s.teams[side]);
+    return gk ? [...field, gk] : field;
+  };
+  const order = { home: takers('home'), away: takers('away') };
+  const score = { home: 0, away: 0 };
+  const kick = (side: Side, n: number) => {
+    const list = order[side];
+    if (list.length === 0) return;
+    const taker = list[n % list.length]!;
+    const gk = goalkeeper(s.teams[other(side)]);
+    const a = taker.player.attributes;
+    const save = gk ? gk.player.attributes.reflexes + gk.player.attributes.oneOnOne : 20;
+    const p = clamp(0.74 + 0.012 * (a.shooting + a.composure - 22) - 0.008 * (save - 22), 0.5, 0.92);
+    const r = rng.next();
+    if (r < p) {
+      score[side]++;
+      push(s, 'shootout', 'shootoutScored', { side, p: taker.player });
+      rate(s, taker.player.id, 0.1);
+    } else if (r < p + (1 - p) * 0.6 && gk) {
+      push(s, 'shootout', 'shootoutSaved', { side, p: taker.player, a: gk.player });
+      rate(s, gk.player.id, 0.3);
+      rate(s, taker.player.id, -0.3);
+    } else {
+      push(s, 'shootout', 'shootoutMissed', { side, p: taker.player });
+      rate(s, taker.player.id, -0.3);
+    }
+  };
+  for (let n = 0; n < 5; n++) {
+    kick('home', n);
+    if (score.home > score.away + (5 - n) || score.away > score.home + (4 - n)) break;
+    kick('away', n);
+    if (score.home > score.away + (4 - n) || score.away > score.home + (4 - n)) break;
+  }
+  for (let n = 5; score.home === score.away && n < 40; n++) {
+    kick('home', n);
+    kick('away', n);
+  }
+  if (score.home === score.away) score.home++; // nunca acontece na prática; garante um vencedor
+  s.shootout = score;
+  const winner: Side = score.home > score.away ? 'home' : 'away';
+  push(s, 'shootout', 'shootoutWin', { side: winner });
 }
 
 // ---------------------------------------------------------------- resultado
@@ -679,7 +755,16 @@ export function finishMatch(s: MatchState): MatchOutput {
     },
     ratings,
     fitness,
+    ...(s.extraTime ? { extraTime: true } : {}),
+    ...(s.shootout ? { penalties: { ...s.shootout } } : {}),
   };
+}
+
+/** Quem passa numa eliminatória (golos e, se preciso, penáltis). */
+export function knockoutWinner(r: { homeGoals: number; awayGoals: number; penalties?: { home: number; away: number } }): Side {
+  if (r.homeGoals !== r.awayGoals) return r.homeGoals > r.awayGoals ? 'home' : 'away';
+  if (!r.penalties) throw new Error('Eliminatória empatada sem penáltis');
+  return r.penalties.home > r.penalties.away ? 'home' : 'away';
 }
 
 /** Simula o jogo inteiro de uma vez. Igual a chamar stepMatch até ao fim. */

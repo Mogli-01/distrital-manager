@@ -11,12 +11,9 @@ export const SENDER_LABELS: Record<Sender, string> = {
   league: 'Liga',
 };
 
-/** Data "atual" do jogo: a da próxima jornada (ou a da última, se a época acabou). */
+/** Data "atual" do jogo: a do último dia de jogos (ou o início da época). */
 export function currentDate(state: GameState): string {
-  const comp = state.season.competitions.find((c) => c.clubIds.includes(state.userClubId)) ?? state.season.competitions[0];
-  if (!comp || comp.fixtures.length === 0) return `${state.season.year}-08-01`;
-  const next = comp.fixtures.find((f) => f.round === state.season.nextRound);
-  return (next ?? comp.fixtures[comp.fixtures.length - 1]!).date;
+  return state.season.date || `${state.season.year}-07-01`;
 }
 
 export function addMessage(

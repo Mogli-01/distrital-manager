@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { loadBundledWorld } from '../../data/bundled';
+import { loadBundledLeague } from '../../data/bundled';
 import { parseSave } from '../../data/saveFile';
 import { buildFixtures, matchDates, roundRobinPairs } from './calendar';
 import { newGame, playRestOfSeason, playRound, standings, startNextSeason, userFixture } from './game';
@@ -9,7 +9,7 @@ import type { GameState } from './types';
 
 const ids = (n: number) => Array.from({ length: n }, (_, i) => `c${i + 1}`);
 const fresh = (seed = 1, club = 'grandolense'): GameState =>
-  newGame({ world: loadBundledWorld(), userClubId: club, managerName: 'Teste', seed });
+  newGame({ world: loadBundledLeague(), userClubId: club, managerName: 'Teste', seed });
 
 describe('calendário', () => {
   for (const n of [16, 18, 15]) {
@@ -152,7 +152,7 @@ describe('época', () => {
         if (state.clubs[id]) expect(state.clubs[id]!.divisionId).not.toBe('af-setubal-1div');
       }
       for (const comp of state.season.competitions) {
-        expect(comp.clubIds).toHaveLength(state.divisions[comp.divisionId]!.teamCount);
+        expect(comp.clubIds).toHaveLength(state.divisions[comp.divisionId!]!.teamCount);
       }
       expect(state.clubs[state.userClubId]).toBeDefined();
     }

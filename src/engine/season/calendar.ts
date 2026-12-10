@@ -31,41 +31,74 @@ export function roundRobinPairs(clubIds: readonly string[]): [string, string][][
 
 const DAY = 86_400_000;
 const iso = (t: number) => new Date(t).toISOString().slice(0, 10);
+const utc = (date: string) => Date.parse(`${date}T00:00:00Z`);
+const isChristmas = (t: number) => {
+  const d = new Date(t);
+  return (d.getUTCMonth() === 11 && d.getUTCDate() >= 22) || (d.getUTCMonth() === 0 && d.getUTCDate() <= 3);
+};
+/** Primeiro dia da semana `weekday` (0 = domingo) a partir de t. */
+const firstWeekday = (t: number, weekday: number) => t + ((weekday - new Date(t).getUTCDay() + 7) % 7) * DAY;
+
+export const daysBetween = (a: string, b: string) => Math.round((utc(b) - utc(a)) / DAY);
+export const weekdayOf = (date: string) => new Date(utc(date)).getUTCDay();
 
 /**
- * Domingos de jogo de setembro a maio, com paragem no Natal.
- * Se houver mais jornadas do que domingos livres, usa também quartas-feiras.
+ * Domingos de jogo das ligas: de setembro a maio, com paragem no Natal.
+ * Se houver mais jornadas do que domingos, começa mais cedo (agosto) e, se
+ * ainda faltarem, continua em junho. As quartas-feiras ficam para as taças.
  */
 export function matchDates(seasonYear: number, rounds: number): string[] {
-  const first = Date.UTC(seasonYear, 8, 1); // 1 de setembro
-  let t = first + ((7 - new Date(first).getUTCDay()) % 7) * DAY; // primeiro domingo
   const end = Date.UTC(seasonYear + 1, 4, 31);
+  let t = firstWeekday(Date.UTC(seasonYear, 8, 1), 0);
+  let available = 0;
+  for (let x = t; x <= end; x += 7 * DAY) if (!isChristmas(x)) available++;
+  const earliest = firstWeekday(Date.UTC(seasonYear, 7, 1), 0);
+  while (available < rounds && t - 7 * DAY >= earliest) {
+    t -= 7 * DAY;
+    available++;
+  }
   const dates: string[] = [];
-  while (dates.length < rounds && t <= end) {
-    const d = new Date(t);
-    const christmas = (d.getUTCMonth() === 11 && d.getUTCDate() >= 22) || (d.getUTCMonth() === 0 && d.getUTCDate() <= 3);
-    if (!christmas) dates.push(iso(t));
-    t += 7 * DAY;
-  }
-  // Demasiadas jornadas para os domingos: completa com quartas-feiras.
-  let w = first + ((10 - new Date(first).getUTCDay()) % 7) * DAY;
-  while (dates.length < rounds) {
-    dates.push(iso(w));
-    w += 14 * DAY;
-  }
-  return dates.sort();
+  for (; dates.length < rounds; t += 7 * DAY) if (!isChristmas(t)) dates.push(iso(t));
+  return dates;
 }
 
-export function buildFixtures(divisionId: string, seasonYear: number, clubIds: readonly string[]): Fixture[] {
+/** Domingos livres a seguir a uma data (fases de subida). */
+export function sundaysAfter(date: string, count: number): string[] {
+  const dates: string[] = [];
+  for (let t = firstWeekday(utc(date) + DAY, 0); dates.length < count; t += 7 * DAY) if (!isChristmas(t)) dates.push(iso(t));
+  return dates;
+}
+
+/**
+ * Quartas-feiras das taças, de outubro em diante. As taças nacionais usam as
+ * semanas pares e as de associação as ímpares, para um clube nunca ter dois jogos no mesmo dia.
+ */
+export function cupDates(seasonYear: number, rounds: number, offset: 0 | 1): string[] {
+  const dates: string[] = [];
+  let week = 0;
+  for (let t = firstWeekday(Date.UTC(seasonYear, 9, 1), 3); dates.length < rounds; t += 7 * DAY) {
+    if (isChristmas(t)) continue;
+    if (week % 2 === offset) dates.push(iso(t));
+    week++;
+  }
+  return dates;
+}
+
+export function buildFixtures(
+  compId: string,
+  seasonYear: number,
+  clubIds: readonly string[],
+  dates?: readonly string[],
+): Fixture[] {
   const rounds = roundRobinPairs(clubIds);
-  const dates = matchDates(seasonYear, rounds.length);
+  const when = dates ?? matchDates(seasonYear, rounds.length);
   return rounds.flatMap((pairs, r) =>
     pairs.map(([home, away], i) => ({
-      id: `${divisionId}-${seasonYear}-j${r + 1}-${i + 1}`,
+      id: `${compId}-${seasonYear}-j${r + 1}-${i + 1}`,
       round: r + 1,
       homeClubId: home,
       awayClubId: away,
-      date: dates[r]!,
+      date: when[r]!,
     })),
   );
 }

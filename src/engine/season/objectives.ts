@@ -16,10 +16,21 @@ function reputationRank(clubs: readonly Club[], clubId: string): number {
   return sorted.findIndex((c) => c.id === clubId) + 1;
 }
 
+/** Quantos clubes sobem no total (diretamente em cada série e pela fase de subida). */
+export function totalPromotions(division: Division): number {
+  return division.promotionSpots * Math.max(1, division.series ?? 1) + (division.promotionStage?.promoted ?? 0);
+}
+
+/** Lugares da série que sobem ou dão acesso à fase de subida. */
+export function promotionPlaces(division: Division): number {
+  return division.promotionSpots + (division.promotionStage?.fromEachSeries ?? 0);
+}
+
 export function objectiveFor(clubs: readonly Club[], division: Division, clubId: string): Objective {
   const rank = reputationRank(clubs, clubId);
   const n = clubs.length;
-  if (rank <= Math.max(1, division.promotionSpots) + 1) return division.promotionSpots > 0 ? 'promotion' : 'title';
+  const up = totalPromotions(division);
+  if (rank <= Math.max(1, up) + 1) return up > 0 ? 'promotion' : 'title';
   if (rank <= Math.ceil(n / 2)) return 'topHalf';
   return 'survive';
 }
@@ -35,9 +46,9 @@ export function objectiveMet(
   switch (objective) {
     case 'title':
       return position === 1;
-    // Lutar pela subida: subir ou ficar a um lugar da subida.
+    // Lutar pela subida: subir (ou chegar à fase de subida) ou ficar a um lugar disso.
     case 'promotion':
-      return position <= division.promotionSpots + 1;
+      return position <= promotionPlaces(division) + 1;
     case 'topHalf':
       return position <= Math.ceil(teams / 2);
     case 'survive':

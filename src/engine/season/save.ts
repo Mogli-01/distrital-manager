@@ -4,7 +4,7 @@
 
 import type { GameState } from './types';
 
-export const SAVE_VERSION = 3;
+export const SAVE_VERSION = 4;
 
 type RawSave = Record<string, unknown> & { version?: unknown };
 export type Migration = (save: RawSave) => RawSave;
@@ -35,6 +35,35 @@ export const MIGRATIONS: Record<number, Migration> = {
       progress: {},
       inbox: old.map((title, i) => ({ id: old.length - i, date: `${year}-08-01`, from: 'league', title, read: true })),
       nextMessageId: old.length + 1,
+    };
+  },
+  // v3 -> v4 (Parte 6): pirâmide, séries, taças e época por datas.
+  // As gravações antigas continuam com o mundo pequeno que tinham.
+  3: (save) => {
+    type OldComp = { divisionId: string; fixtures: { round: number; date: string }[]; results: Record<string, unknown> } & Record<string, unknown>;
+    const season = (save.season ?? {}) as Record<string, unknown> & { competitions?: OldComp[]; nextRound?: number };
+    const divisions = (save.divisions ?? {}) as Record<string, { name?: string }>;
+    const comps = season.competitions ?? [];
+    const nextRound = season.nextRound ?? 1;
+    const playedDates = comps.flatMap((c) => c.fixtures.filter((f) => f.round < nextRound).map((f) => f.date)).sort();
+    const rounds = Math.max(0, ...comps.flatMap((c) => c.fixtures.map((f) => f.round)));
+    return {
+      ...save,
+      associations: [],
+      cups: [],
+      season: {
+        ...season,
+        date: playedDates.at(-1) ?? '',
+        reviewDone: nextRound > Math.ceil(rounds / 2),
+        competitions: comps.map((c) => ({
+          ...c,
+          id: c.divisionId,
+          name: divisions[c.divisionId]?.name ?? c.divisionId,
+          kind: 'league',
+          series: 0,
+          detailed: true,
+        })),
+      },
     };
   },
 };

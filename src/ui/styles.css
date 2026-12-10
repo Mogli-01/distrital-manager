@@ -545,3 +545,22 @@ button { touch-action: manipulation; }
 .field-row .select { margin: 4px 0; min-height: 44px; }
 .saved-tactic { display: flex; align-items: center; gap: 4px; padding: 6px 6px 6px 12px; border-radius: var(--radius); background: var(--surface); min-height: 56px; }
 .with-action > .row { flex: 1; min-width: 0; }
+
+/* Parte 6: fases de subida, pirâmide */
+.table tr.playoff td:first-child { box-shadow: inset 3px 0 var(--warn, #e0b040); }
+.dot.playoff { background: var(--warn, #e0b040); }
+.bad-text { color: var(--bad); }
+.score.small { font-size: 0.8rem; white-space: nowrap; }
+optgroup { font-style: normal; }
+
+/* Editor */
+.color-input { width: 100%; min-height: 44px; padding: 2px; border: 1px solid var(--line); border-radius: var(--radius); background: var(--surface); }
+.squad-edit { display: flex; flex-direction: column; gap: 8px; }
+.squad-edit input, .squad-edit select {
+  min-height: 44px; padding: 6px 10px; border: 1px solid var(--line); border-radius: var(--radius);
+  background: var(--bg, #111); color: var(--text); font: inherit; width: 100%;
+}
+.squad-fields { display: grid; grid-template-columns: 1fr 1.2fr 1fr; gap: 8px; }
+.squad-fields label { display: flex; flex-direction: column; gap: 2px; }
+.check { display: inline-flex; align-items: center; gap: 8px; min-height: 44px; }
+.check input { width: 22px; height: 22px; min-height: 0; }

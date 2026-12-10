@@ -1,0 +1,684 @@
+{
+  "_nota": "Valores de EXEMPLO. Cada campo listado em toConfirm está por confirmar (// CONFIRMAR): número de equipas, séries, subidas, descidas e entradas nas taças mudam de época para época. Ver docs/formato-dados.md.",
+  "season": "2026/27",
+  "associations": [
+    {
+      "id": "af-viana-do-castelo",
+      "name": "AF Viana do Castelo",
+      "order": 1
+    },
+    {
+      "id": "af-braga",
+      "name": "AF Braga",
+      "order": 2
+    },
+    {
+      "id": "af-vila-real",
+      "name": "AF Vila Real",
+      "order": 3
+    },
+    {
+      "id": "af-braganca",
+      "name": "AF Bragança",
+      "order": 4
+    },
+    {
+      "id": "af-porto",
+      "name": "AF Porto",
+      "order": 5
+    },
+    {
+      "id": "af-aveiro",
+      "name": "AF Aveiro",
+      "order": 6
+    },
+    {
+      "id": "af-viseu",
+      "name": "AF Viseu",
+      "order": 7
+    },
+    {
+      "id": "af-guarda",
+      "name": "AF Guarda",
+      "order": 8
+    },
+    {
+      "id": "af-coimbra",
+      "name": "AF Coimbra",
+      "order": 9
+    },
+    {
+      "id": "af-castelo-branco",
+      "name": "AF Castelo Branco",
+      "order": 10
+    },
+    {
+      "id": "af-leiria",
+      "name": "AF Leiria",
+      "order": 11
+    },
+    {
+      "id": "af-santarem",
+      "name": "AF Santarém",
+      "order": 12
+    },
+    {
+      "id": "af-portalegre",
+      "name": "AF Portalegre",
+      "order": 13
+    },
+    {
+      "id": "af-lisboa",
+      "name": "AF Lisboa",
+      "order": 14
+    },
+    {
+      "id": "af-setubal",
+      "name": "AF Setúbal",
+      "order": 15
+    },
+    {
+      "id": "af-evora",
+      "name": "AF Évora",
+      "order": 16
+    },
+    {
+      "id": "af-beja",
+      "name": "AF Beja",
+      "order": 17
+    },
+    {
+      "id": "af-algarve",
+      "name": "AF Algarve",
+      "order": 18
+    },
+    {
+      "id": "af-madeira",
+      "name": "AF Madeira",
+      "order": 19
+    },
+    {
+      "id": "af-ponta-delgada",
+      "name": "AF Ponta Delgada",
+      "order": 20
+    },
+    {
+      "id": "af-angra-do-heroismo",
+      "name": "AF Angra do Heroísmo",
+      "order": 21
+    },
+    {
+      "id": "af-horta",
+      "name": "AF Horta",
+      "order": 22
+    }
+  ],
+  "divisions": [
+    {
+      "id": "liga-portugal",
+      "name": "Liga Portugal",
+      "level": 1,
+      "association": null,
+      "teamCount": 18,
+      "series": 1,
+      "promotionSpots": 0,
+      "promotionStage": null,
+      "relegationSpots": 2,
+      "relegateToAssociation": false,
+      "divisionAbove": null,
+      "divisionBelow": "liga-2",
+      "toConfirm": [
+        "teamCount",
+        "relegationSpots"
+      ]
+    },
+    {
+      "id": "liga-2",
+      "name": "Liga 2",
+      "level": 2,
+      "association": null,
+      "teamCount": 18,
+      "series": 1,
+      "promotionSpots": 2,
+      "promotionStage": null,
+      "relegationSpots": 2,
+      "relegateToAssociation": false,
+      "divisionAbove": "liga-portugal",
+      "divisionBelow": "liga-3",
+      "toConfirm": [
+        "teamCount",
+        "promotionSpots",
+        "relegationSpots"
+      ]
+    },
+    {
+      "id": "liga-3",
+      "name": "Liga 3",
+      "level": 3,
+      "association": null,
+      "teamCount": 20,
+      "series": 2,
+      "promotionSpots": 0,
+      "promotionStage": {
+        "type": "group",
+        "name": "Fase de subida",
+        "fromEachSeries": 4,
+        "promoted": 2
+      },
+      "relegationSpots": 1,
+      "relegateToAssociation": false,
+      "divisionAbove": "liga-2",
+      "divisionBelow": "campeonato-de-portugal",
+      "toConfirm": [
+        "teamCount",
+        "series",
+        "promotionStage",
+        "relegationSpots"
+      ]
+    },
+    {
+      "id": "campeonato-de-portugal",
+      "name": "Campeonato de Portugal",
+      "level": 4,
+      "association": null,
+      "teamCount": 56,
+      "series": 4,
+      "promotionSpots": 0,
+      "promotionStage": {
+        "type": "playoff",
+        "name": "Fase de apuramento",
+        "fromEachSeries": 2,
+        "promoted": 2
+      },
+      "relegationSpots": 6,
+      "relegateToAssociation": true,
+      "divisionAbove": "liga-3",
+      "divisionBelow": null,
+      "toConfirm": [
+        "teamCount",
+        "series",
+        "promotionStage",
+        "relegationSpots"
+      ]
+    },
+    {
+      "id": "af-viana-do-castelo-1div",
+      "name": "AF Viana do Castelo — I Divisão",
+      "level": 5,
+      "association": "AF Viana do Castelo",
+      "teamCount": 16,
+      "series": 1,
+      "promotionSpots": 1,
+      "promotionStage": null,
+      "relegationSpots": 0,
+      "relegateToAssociation": false,
+      "divisionAbove": "campeonato-de-portugal",
+      "divisionBelow": null,
+      "toConfirm": [
+        "name",
+        "teamCount",
+        "promotionSpots"
+      ]
+    },
+    {
+      "id": "af-braga-1div",
+      "name": "AF Braga — I Divisão",
+      "level": 5,
+      "association": "AF Braga",
+      "teamCount": 16,
+      "series": 1,
+      "promotionSpots": 1,
+      "promotionStage": null,
+      "relegationSpots": 0,
+      "relegateToAssociation": false,
+      "divisionAbove": "campeonato-de-portugal",
+      "divisionBelow": null,
+      "toConfirm": [
+        "name",
+        "teamCount",
+        "promotionSpots"
+      ]
+    },
+    {
+      "id": "af-vila-real-1div",
+      "name": "AF Vila Real — I Divisão",
+      "level": 5,
+      "association": "AF Vila Real",
+      "teamCount": 16,
+      "series": 1,
+      "promotionSpots": 1,
+      "promotionStage": null,
+      "relegationSpots": 0,
+      "relegateToAssociation": false,
+      "divisionAbove": "campeonato-de-portugal",
+      "divisionBelow": null,
+      "toConfirm": [
+        "name",
+        "teamCount",
+        "promotionSpots"
+      ]
+    },
+    {
+      "id": "af-braganca-1div",
+      "name": "AF Bragança — I Divisão",
+      "level": 5,
+      "association": "AF Bragança",
+      "teamCount": 16,
+      "series": 1,
+      "promotionSpots": 1,
+      "promotionStage": null,
+      "relegationSpots": 0,
+      "relegateToAssociation": false,
+      "divisionAbove": "campeonato-de-portugal",
+      "divisionBelow": null,
+      "toConfirm": [
+        "name",
+        "teamCount",
+        "promotionSpots"
+      ]
+    },
+    {
+      "id": "af-porto-1div",
+      "name": "AF Porto — I Divisão",
+      "level": 5,
+      "association": "AF Porto",
+      "teamCount": 16,
+      "series": 1,
+      "promotionSpots": 2,
+      "promotionStage": null,
+      "relegationSpots": 0,
+      "relegateToAssociation": false,
+      "divisionAbove": "campeonato-de-portugal",
+      "divisionBelow": null,
+      "toConfirm": [
+        "name",
+        "teamCount",
+        "promotionSpots"
+      ]
+    },
+    {
+      "id": "af-aveiro-1div",
+      "name": "AF Aveiro — I Divisão",
+      "level": 5,
+      "association": "AF Aveiro",
+      "teamCount": 16,
+      "series": 1,
+      "promotionSpots": 1,
+      "promotionStage": null,
+      "relegationSpots": 0,
+      "relegateToAssociation": false,
+      "divisionAbove": "campeonato-de-portugal",
+      "divisionBelow": null,
+      "toConfirm": [
+        "name",
+        "teamCount",
+        "promotionSpots"
+      ]
+    },
+    {
+      "id": "af-viseu-1div",
+      "name": "AF Viseu — I Divisão",
+      "level": 5,
+      "association": "AF Viseu",
+      "teamCount": 16,
+      "series": 1,
+      "promotionSpots": 1,
+      "promotionStage": null,
+      "relegationSpots": 0,
+      "relegateToAssociation": false,
+      "divisionAbove": "campeonato-de-portugal",
+      "divisionBelow": null,
+      "toConfirm": [
+        "name",
+        "teamCount",
+        "promotionSpots"
+      ]
+    },
+    {
+      "id": "af-guarda-1div",
+      "name": "AF Guarda — I Divisão",
+      "level": 5,
+      "association": "AF Guarda",
+      "teamCount": 16,
+      "series": 1,
+      "promotionSpots": 1,
+      "promotionStage": null,
+      "relegationSpots": 0,
+      "relegateToAssociation": false,
+      "divisionAbove": "campeonato-de-portugal",
+      "divisionBelow": null,
+      "toConfirm": [
+        "name",
+        "teamCount",
+        "promotionSpots"
+      ]
+    },
+    {
+      "id": "af-coimbra-1div",
+      "name": "AF Coimbra — I Divisão",
+      "level": 5,
+      "association": "AF Coimbra",
+      "teamCount": 16,
+      "series": 1,
+      "promotionSpots": 1,
+      "promotionStage": null,
+      "relegationSpots": 0,
+      "relegateToAssociation": false,
+      "divisionAbove": "campeonato-de-portugal",
+      "divisionBelow": null,
+      "toConfirm": [
+        "name",
+        "teamCount",
+        "promotionSpots"
+      ]
+    },
+    {
+      "id": "af-castelo-branco-1div",
+      "name": "AF Castelo Branco — I Divisão",
+      "level": 5,
+      "association": "AF Castelo Branco",
+      "teamCount": 16,
+      "series": 1,
+      "promotionSpots": 1,
+      "promotionStage": null,
+      "relegationSpots": 0,
+      "relegateToAssociation": false,
+      "divisionAbove": "campeonato-de-portugal",
+      "divisionBelow": null,
+      "toConfirm": [
+        "name",
+        "teamCount",
+        "promotionSpots"
+      ]
+    },
+    {
+      "id": "af-leiria-1div",
+      "name": "AF Leiria — I Divisão",
+      "level": 5,
+      "association": "AF Leiria",
+      "teamCount": 16,
+      "series": 1,
+      "promotionSpots": 1,
+      "promotionStage": null,
+      "relegationSpots": 0,
+      "relegateToAssociation": false,
+      "divisionAbove": "campeonato-de-portugal",
+      "divisionBelow": null,
+      "toConfirm": [
+        "name",
+        "teamCount",
+        "promotionSpots"
+      ]
+    },
+    {
+      "id": "af-santarem-1div",
+      "name": "AF Santarém — I Divisão",
+      "level": 5,
+      "association": "AF Santarém",
+      "teamCount": 16,
+      "series": 1,
+      "promotionSpots": 1,
+      "promotionStage": null,
+      "relegationSpots": 0,
+      "relegateToAssociation": false,
+      "divisionAbove": "campeonato-de-portugal",
+      "divisionBelow": null,
+      "toConfirm": [
+        "name",
+        "teamCount",
+        "promotionSpots"
+      ]
+    },
+    {
+      "id": "af-portalegre-1div",
+      "name": "AF Portalegre — I Divisão",
+      "level": 5,
+      "association": "AF Portalegre",
+      "teamCount": 16,
+      "series": 1,
+      "promotionSpots": 1,
+      "promotionStage": null,
+      "relegationSpots": 0,
+      "relegateToAssociation": false,
+      "divisionAbove": "campeonato-de-portugal",
+      "divisionBelow": null,
+      "toConfirm": [
+        "name",
+        "teamCount",
+        "promotionSpots"
+      ]
+    },
+    {
+      "id": "af-lisboa-1div",
+      "name": "AF Lisboa — I Divisão",
+      "level": 5,
+      "association": "AF Lisboa",
+      "teamCount": 16,
+      "series": 1,
+      "promotionSpots": 2,
+      "promotionStage": null,
+      "relegationSpots": 0,
+      "relegateToAssociation": false,
+      "divisionAbove": "campeonato-de-portugal",
+      "divisionBelow": null,
+      "toConfirm": [
+        "name",
+        "teamCount",
+        "promotionSpots"
+      ]
+    },
+    {
+      "id": "af-setubal-1div",
+      "name": "AF Setúbal — I Divisão",
+      "level": 5,
+      "association": "AF Setúbal",
+      "teamCount": 16,
+      "series": 1,
+      "promotionSpots": 1,
+      "promotionStage": null,
+      "relegationSpots": 2,
+      "relegateToAssociation": false,
+      "divisionAbove": "campeonato-de-portugal",
+      "divisionBelow": "af-setubal-2div",
+      "toConfirm": [
+        "promotionSpots",
+        "relegationSpots"
+      ]
+    },
+    {
+      "id": "af-setubal-2div",
+      "name": "AF Setúbal — II Divisão",
+      "level": 6,
+      "association": "AF Setúbal",
+      "teamCount": 16,
+      "series": 1,
+      "promotionSpots": 2,
+      "promotionStage": null,
+      "relegationSpots": 0,
+      "relegateToAssociation": false,
+      "divisionAbove": "af-setubal-1div",
+      "divisionBelow": null,
+      "toConfirm": [
+        "name",
+        "teamCount",
+        "promotionSpots"
+      ]
+    },
+    {
+      "id": "af-evora-1div",
+      "name": "AF Évora — I Divisão",
+      "level": 5,
+      "association": "AF Évora",
+      "teamCount": 16,
+      "series": 1,
+      "promotionSpots": 1,
+      "promotionStage": null,
+      "relegationSpots": 0,
+      "relegateToAssociation": false,
+      "divisionAbove": "campeonato-de-portugal",
+      "divisionBelow": null,
+      "toConfirm": [
+        "name",
+        "teamCount",
+        "promotionSpots"
+      ]
+    },
+    {
+      "id": "af-beja-1div",
+      "name": "AF Beja — I Divisão",
+      "level": 5,
+      "association": "AF Beja",
+      "teamCount": 16,
+      "series": 1,
+      "promotionSpots": 1,
+      "promotionStage": null,
+      "relegationSpots": 0,
+      "relegateToAssociation": false,
+      "divisionAbove": "campeonato-de-portugal",
+      "divisionBelow": null,
+      "toConfirm": [
+        "name",
+        "teamCount",
+        "promotionSpots"
+      ]
+    },
+    {
+      "id": "af-algarve-1div",
+      "name": "AF Algarve — I Divisão",
+      "level": 5,
+      "association": "AF Algarve",
+      "teamCount": 16,
+      "series": 1,
+      "promotionSpots": 1,
+      "promotionStage": null,
+      "relegationSpots": 0,
+      "relegateToAssociation": false,
+      "divisionAbove": "campeonato-de-portugal",
+      "divisionBelow": null,
+      "toConfirm": [
+        "name",
+        "teamCount",
+        "promotionSpots"
+      ]
+    },
+    {
+      "id": "af-madeira-1div",
+      "name": "AF Madeira — I Divisão",
+      "level": 5,
+      "association": "AF Madeira",
+      "teamCount": 16,
+      "series": 1,
+      "promotionSpots": 1,
+      "promotionStage": null,
+      "relegationSpots": 0,
+      "relegateToAssociation": false,
+      "divisionAbove": "campeonato-de-portugal",
+      "divisionBelow": null,
+      "toConfirm": [
+        "name",
+        "teamCount",
+        "promotionSpots"
+      ]
+    },
+    {
+      "id": "af-ponta-delgada-1div",
+      "name": "AF Ponta Delgada — I Divisão",
+      "level": 5,
+      "association": "AF Ponta Delgada",
+      "teamCount": 16,
+      "series": 1,
+      "promotionSpots": 1,
+      "promotionStage": null,
+      "relegationSpots": 0,
+      "relegateToAssociation": false,
+      "divisionAbove": "campeonato-de-portugal",
+      "divisionBelow": null,
+      "toConfirm": [
+        "name",
+        "teamCount",
+        "promotionSpots"
+      ]
+    },
+    {
+      "id": "af-angra-do-heroismo-1div",
+      "name": "AF Angra do Heroísmo — I Divisão",
+      "level": 5,
+      "association": "AF Angra do Heroísmo",
+      "teamCount": 16,
+      "series": 1,
+      "promotionSpots": 1,
+      "promotionStage": null,
+      "relegationSpots": 0,
+      "relegateToAssociation": false,
+      "divisionAbove": "campeonato-de-portugal",
+      "divisionBelow": null,
+      "toConfirm": [
+        "name",
+        "teamCount",
+        "promotionSpots"
+      ]
+    },
+    {
+      "id": "af-horta-1div",
+      "name": "AF Horta — I Divisão",
+      "level": 5,
+      "association": "AF Horta",
+      "teamCount": 16,
+      "series": 1,
+      "promotionSpots": 1,
+      "promotionStage": null,
+      "relegationSpots": 0,
+      "relegateToAssociation": false,
+      "divisionAbove": "campeonato-de-portugal",
+      "divisionBelow": null,
+      "toConfirm": [
+        "name",
+        "teamCount",
+        "promotionSpots"
+      ]
+    }
+  ],
+  "cups": [
+    {
+      "id": "taca-de-portugal",
+      "name": "Taça de Portugal",
+      "scope": "national",
+      "entries": [
+        {
+          "round": 1,
+          "level": 5,
+          "topPerDivision": 2
+        },
+        {
+          "round": 1,
+          "level": 4
+        },
+        {
+          "round": 2,
+          "level": 3
+        },
+        {
+          "round": 3,
+          "level": 2
+        },
+        {
+          "round": 4,
+          "level": 1
+        }
+      ],
+      "toConfirm": [
+        "entries"
+      ]
+    },
+    {
+      "id": "taca-distrital",
+      "name": "Taça {associação}",
+      "scope": "association",
+      "entries": [],
+      "toConfirm": [
+        "name",
+        "entries"
+      ]
+    }
+  ]
+}

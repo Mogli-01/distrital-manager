@@ -2,19 +2,11 @@
 // Simula um jogo entre dois clubes da liga de teste e imprime o relato.
 // Ex.: npm run sim grandolense barreirense 42
 
-import { readdirSync, readFileSync } from 'node:fs';
-import { join } from 'node:path';
-import { loadWorld } from '../src/data/loader';
+import { loadDiskWorld } from './worldFiles';
 import { teamFromSquad } from '../src/engine/match/calibrate';
 import { displayName, simulateMatch } from '../src/engine/match';
 
-const dataDir = join(import.meta.dirname, '..', 'src', 'data');
-const league = JSON.parse(readFileSync(join(dataDir, 'leagues', 'af-setubal-1div-2026-27.json'), 'utf8'));
-const squads: Record<string, unknown> = {};
-for (const f of readdirSync(join(dataDir, 'squads')).filter((f) => f.endsWith('.json'))) {
-  squads[f.replace(/\.json$/, '')] = JSON.parse(readFileSync(join(dataDir, 'squads', f), 'utf8'));
-}
-const world = loadWorld(league, squads);
+const world = loadDiskWorld();
 
 const [homeId = 'grandolense', awayId = 'barreirense', seedArg] = process.argv.slice(2);
 const seed = seedArg ? Number(seedArg) : Date.now() % 1_000_000;

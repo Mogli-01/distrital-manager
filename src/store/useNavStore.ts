@@ -2,7 +2,7 @@
 
 import { create } from 'zustand';
 
-export type Screen = 'start' | 'newGame' | 'load' | 'settings' | 'about' | 'game';
+export type Screen = 'start' | 'newGame' | 'load' | 'settings' | 'about' | 'game' | 'editor';
 export type Tab = 'home' | 'squad' | 'tactics' | 'competition' | 'club';
 
 interface NavStore {

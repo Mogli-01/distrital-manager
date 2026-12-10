@@ -38,6 +38,8 @@ const ICONS: Partial<Record<MatchEvent['type'], string>> = {
   halftime: '⏸',
   fulltime: '🏁',
   kickoff: '▶',
+  extraTime: '⏱',
+  shootout: '◎',
 };
 
 /** Últimos eventos, do mais recente para o mais antigo, com o índice como chave estável. */
@@ -84,7 +86,7 @@ export function LiveMatchScreen() {
     }
     if (pendingRef.current.length) setPending([]);
     const userHurt = events.some((e) => e.type === 'injury' && e.side === side) && !assistantSubs;
-    if (events.some((e) => e.type === 'halftime') || userHurt) setPlaying(false);
+    if (events.some((e) => e.type === 'halftime' || e.type === 'extraTime') || userHurt) setPlaying(false);
     if (match.finished) {
       setPlaying(false);
       setOutput(finishMatch(match));
@@ -134,6 +136,11 @@ export function LiveMatchScreen() {
             <strong>
               {home.goals} – {away.goals}
             </strong>
+            {match.shootout && (
+              <span className="small">
+                g.p. {match.shootout.home}-{match.shootout.away}
+              </span>
+            )}
             <span className={`sb-clock ${playing ? 'running' : ''}`}>{clock}</span>
           </span>
           <span className="sb-team">
