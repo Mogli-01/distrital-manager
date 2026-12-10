@@ -11,6 +11,7 @@ import { StartScreen } from './screens/StartScreen';
 
 export function App() {
   const screen = useNavStore((s) => s.screen);
+  const overlay = useNavStore((s) => (s.screen === 'game' ? !!s.playerId || s.inbox : s.screen !== 'start'));
 
   useEffect(() => {
     window.scrollTo(0, 0);
@@ -19,6 +20,25 @@ export function App() {
   // Alterações do Editor e pacotes importados (para os jogos novos).
   useEffect(() => {
     void useWorldStore.getState().init();
+  }, []);
+
+  // O "atrás" do telemóvel fecha o que está aberto em vez de sair do jogo.
+  useEffect(() => {
+    const marked = (history.state as { overlay?: boolean } | null)?.overlay;
+    if (overlay && !marked) history.pushState({ overlay: true }, '');
+    else if (!overlay && marked) history.back();
+  }, [overlay]);
+
+  useEffect(() => {
+    const onBack = () => {
+      const nav = useNavStore.getState();
+      if (nav.screen !== 'game') {
+        if (nav.screen !== 'start') nav.go('start');
+      } else if (nav.playerId) nav.openPlayer(null);
+      else if (nav.inbox) nav.openInbox(false);
+    };
+    window.addEventListener('popstate', onBack);
+    return () => window.removeEventListener('popstate', onBack);
   }, []);
 
   switch (screen) {

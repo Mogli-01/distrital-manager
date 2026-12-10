@@ -17,3 +17,28 @@ export function overallFor(attributes: Attributes, position: Position): number {
 export function calculateOverall(player: { attributes: Attributes; position: Position }): number {
   return overallFor(player.attributes, player.position);
 }
+
+const RADAR_FIELD: readonly [string, readonly AttributeKey[]][] = [
+  ['Remate', ['shooting', 'composure']],
+  ['Passe', ['passing', 'crossing']],
+  ['Drible', ['dribbling', 'pace']],
+  ['Físico', ['stamina', 'strength']],
+  ['Defesa', ['tackling', 'positioning']],
+  ['Mental', ['decisions', 'teamwork']],
+];
+const RADAR_KEEPER: readonly [string, readonly AttributeKey[]][] = [
+  ['Reflexos', ['reflexes']],
+  ['Pelo ar', ['aerial']],
+  ['1 para 1', ['oneOnOne']],
+  ['Posição', ['positioning']],
+  ['Mental', ['decisions', 'composure']],
+  ['Passe', ['passing']],
+];
+
+/** Seis eixos (1-20) para o radar da ficha. `value` permite usar o valor estimado de quem não foi observado. */
+export function radarAxes(position: Position, value: (key: AttributeKey) => number): { label: string; value: number }[] {
+  return (position === 'GR' ? RADAR_KEEPER : RADAR_FIELD).map(([label, keys]) => ({
+    label,
+    value: keys.reduce((a, k) => a + value(k), 0) / keys.length,
+  }));
+}

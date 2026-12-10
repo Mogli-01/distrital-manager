@@ -424,6 +424,7 @@ function push(
       a: opts.a ? displayName(opts.a) : undefined,
       t: opts.side ? s.teams[opts.side].name : undefined,
     }),
+    touch: s.minuteTouches.length,
     ball: point,
     zone: zoneOf(point),
     positions: framePlayers(
@@ -1028,7 +1029,6 @@ function cross(s: MatchState, side: Side, ratio: number, A: Strength, carrier: O
 function playMinute(s: MatchState): void {
   const { rng } = s;
   const str: Strengths = { home: strength(s, 'home'), away: strength(s, 'away') };
-  s.minuteTouches = [];
   for (let i = 0; i < PARAMS.actions; i++) playAction(s, str);
 
   for (const side of ['home', 'away'] as const) {
@@ -1046,6 +1046,7 @@ function playMinute(s: MatchState): void {
 export function stepMatch(s: MatchState, interventions: readonly Intervention[] = []): MatchEvent[] {
   if (s.finished) return [];
   const from = s.events.length;
+  s.minuteTouches = [];
   if (s.step === 0) push(s, 'kickoff', 'kickoff');
   for (const iv of interventions) applyIntervention(s, iv);
 

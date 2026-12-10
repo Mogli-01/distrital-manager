@@ -5,6 +5,7 @@ import {
   DEFAULT_RELEGATION,
   knockoutRoundName,
   leaders,
+  positionHistory,
   standingsOf,
   userCalendar,
   userNextFixture,
@@ -14,7 +15,8 @@ import {
 } from '../../engine/season';
 import { useGameStore } from '../../store/useGameStore';
 import { useNavStore } from '../../store/useNavStore';
-import { dateLabel, Segmented } from '../components/common';
+import { PositionChart } from '../components/charts';
+import { dateLabel, EmptyState, Segmented } from '../components/common';
 import { Emblem } from '../components/Emblem';
 
 type Sub = 'table' | 'calendar' | 'results' | 'stats' | 'pyramid';
@@ -105,6 +107,7 @@ function scoreText(r: StoredResult): string {
 function Table({ game, comp }: { game: GameState; comp: CompetitionState }) {
   const division = comp.divisionId ? game.divisions[comp.divisionId] : undefined;
   const rows = useMemo(() => standingsOf(game, comp), [game, comp]);
+  const history = useMemo(() => positionHistory(game, comp, game.userClubId), [game, comp]);
   if (!division) return null;
   const stage = comp.kind === 'stage';
   const up = stage ? (division.promotionStage?.promoted ?? 0) : division.promotionSpots;
@@ -174,6 +177,12 @@ function Table({ game, comp }: { game: GameState; comp: CompetitionState }) {
         )}
         {!comp.detailed && ' · só resultados (simulação rápida)'}
       </p>
+      {history.length > 1 && (
+        <>
+          <h2>O teu lugar ao longo da época</h2>
+          <PositionChart positions={history} teams={rows.length} />
+        </>
+      )}
     </>
   );
 }
@@ -253,7 +262,13 @@ function Knockout({ game, comp }: { game: GameState; comp: CompetitionState }) {
 function Calendar({ game }: { game: GameState }) {
   const entries = useMemo(() => userCalendar(game), [game]);
   const next = userNextFixture(game)?.fixture.id;
-  if (entries.length === 0) return <p className="muted">Sem jogos.</p>;
+  if (entries.length === 0) {
+    return (
+      <EmptyState icon="📅" title="Sem jogos marcados">
+        O calendário da tua equipa aparece aqui assim que a época começar.
+      </EmptyState>
+    );
+  }
   return (
     <ul className="list">
       {entries.map(({ setup, result: r, label }) => {
@@ -343,6 +358,7 @@ function Rounds({ game, comp }: { game: GameState; comp: CompetitionState }) {
                 <li key={id}>
                   <button className="row" disabled={!mine} onClick={() => mine && openPlayer(id)}>
                     <span className="shirt small">{p?.position}</span>
+                    {p && game.clubs[p.clubId] && <Emblem club={game.clubs[p.clubId]!} size={24} />}
                     <span className="row-main">
                       <span className="row-title">{p?.name ?? id}</span>
                       <span className="muted small">{p ? game.clubs[p.clubId]?.shortName : ''}</span>
@@ -361,7 +377,11 @@ function Rounds({ game, comp }: { game: GameState; comp: CompetitionState }) {
 function Stats({ game, comp }: { game: GameState; comp: CompetitionState }) {
   const divisionId = comp.divisionId ?? game.clubs[game.userClubId]!.divisionId;
   if (!comp.detailed && comp.divisionId) {
-    return <p className="muted">Esta prova é simulada só pelo resultado (longe da tua divisão), por isso não há números de jogadores.</p>;
+    return (
+      <EmptyState icon="📊" title="Sem números nesta prova">
+        Fica longe da tua divisão e é simulada só pelo resultado. Escolhe uma das tuas provas em cima.
+      </EmptyState>
+    );
   }
   const blocks = [
     { title: 'Marcadores', rows: leaders(game, 'goals', { divisionId }) },
@@ -376,12 +396,13 @@ function Stats({ game, comp }: { game: GameState; comp: CompetitionState }) {
         <div key={b.title}>
           <h2>{b.title}</h2>
           {b.rows.length === 0 ? (
-            <p className="muted small">Ainda sem dados.</p>
+            <p className="muted small">Ainda sem dados: aparecem depois dos primeiros jogos.</p>
           ) : (
             <ol className="ranking">
               {b.rows.slice(0, 5).map((r) => (
                 <li key={r.playerId} className={r.clubId === game.userClubId ? 'me' : ''}>
-                  <span className="ellipsis">
+                  {game.clubs[r.clubId] && <Emblem club={game.clubs[r.clubId]!} size={20} />}
+                  <span className="ellipsis grow">
                     {r.name} <span className="muted small">· {r.clubName}</span>
                   </span>
                   <strong>{r.value}</strong>

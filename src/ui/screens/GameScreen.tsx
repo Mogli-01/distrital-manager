@@ -2,6 +2,7 @@ import { useEffect } from 'react';
 import { leagueProgress, seasonLabel } from '../../engine/season';
 import { useGameStore } from '../../store/useGameStore';
 import { useNavStore, type Tab } from '../../store/useNavStore';
+import { ContinueBar } from '../components/ContinueBar';
 import { ErrorBanner } from '../components/common';
 import { Emblem } from '../components/Emblem';
 import { ClubTab } from '../tabs/ClubTab';
@@ -12,6 +13,8 @@ import { Inbox } from '../tabs/Inbox';
 import { PlayerSheet } from '../tabs/PlayerSheet';
 import { SquadTab } from '../tabs/SquadTab';
 import { TacticsTab } from '../tabs/TacticsTab';
+import { clubAccent, inkOn } from '../theme';
+import { useSwipe } from '../useSwipe';
 import { LiveMatchScreen } from './LiveMatchScreen';
 
 const TABS: { id: Tab; label: string; icon: string }[] = [
@@ -19,7 +22,7 @@ const TABS: { id: Tab; label: string; icon: string }[] = [
   { id: 'squad', label: 'Plantel', icon: '👥' },
   { id: 'tactics', label: 'Táticas', icon: '▦' },
   { id: 'market', label: 'Mercado', icon: '⇄' },
-  { id: 'competition', label: 'Competição', icon: '🏆' },
+  { id: 'competition', label: 'Provas', icon: '🏆' },
   { id: 'club', label: 'Clube', icon: '🛡' },
 ];
 
@@ -37,6 +40,32 @@ export function GameScreen() {
     window.scrollTo(0, 0);
   }, [tab, playerId, live, inbox]);
 
+  // A cor de destaque da app é a do clube do jogador.
+  const colors = game?.clubs[game.userClubId]?.colors;
+  const accent = colors ? clubAccent(colors) : null;
+  useEffect(() => {
+    if (!accent) return;
+    const root = document.documentElement.style;
+    root.setProperty('--accent', accent);
+    root.setProperty('--accent-ink', inkOn(accent));
+    return () => {
+      root.removeProperty('--accent');
+      root.removeProperty('--accent-ink');
+    };
+  }, [accent]);
+
+  const openPlayer = useNavStore((s) => s.openPlayer);
+  const move = (by: number) => {
+    if (playerId) return by < 0 ? openPlayer(null) : undefined;
+    if (inbox) return by < 0 ? openInbox(false) : undefined;
+    const next = TABS[TABS.findIndex((t) => t.id === tab) + by];
+    if (next) setTab(next.id);
+  };
+  const swipe = useSwipe(
+    () => move(1),
+    () => move(-1),
+  );
+
   useEffect(() => {
     if (!game) go('start');
   }, [game, go]);
@@ -51,7 +80,7 @@ export function GameScreen() {
 
   return (
     <div className="game">
-      <main className="screen">
+      <main className="screen" {...swipe}>
         <header className="screen-header with-back compact">
           <Emblem club={club} size={40} />
           <div className="grow">
@@ -74,21 +103,26 @@ export function GameScreen() {
         {game.board.fired ? (
           <FiredScreen />
         ) : playerId ? (
-          <PlayerSheet playerId={playerId} />
+          <div key={playerId} className="view-in">
+            <PlayerSheet playerId={playerId} />
+          </div>
         ) : inbox ? (
-          <Inbox />
+          <div className="view-in">
+            <Inbox />
+          </div>
         ) : (
-          <>
+          <div key={tab} className="view-in">
             {tab === 'home' && <HomeTab />}
             {tab === 'squad' && <SquadTab />}
             {tab === 'tactics' && <TacticsTab />}
             {tab === 'market' && <MarketTab />}
             {tab === 'competition' && <CompetitionTab />}
             {tab === 'club' && <ClubTab />}
-          </>
+          </div>
         )}
       </main>
 
+      {!game.board.fired && <ContinueBar />}
       <nav className="bottom-bar" aria-label="Separadores">
         {TABS.map((t) => (
           <button

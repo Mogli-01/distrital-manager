@@ -3,7 +3,7 @@ import type { Club } from '../../data/schemas';
 import { OBJECTIVE_LABELS, seasonLabel, standings } from '../../engine/season';
 import { useGameStore } from '../../store/useGameStore';
 import { useNavStore } from '../../store/useNavStore';
-import { money, Segmented } from '../components/common';
+import { EmptyState, money, Segmented } from '../components/common';
 import { BoardView, FinanceView } from './ClubFinance';
 import { Emblem } from '../components/Emblem';
 
@@ -83,7 +83,9 @@ export function ClubTab() {
 
       <h2>Histórico</h2>
       {game.history.length === 0 ? (
-        <p className="muted small">Primeira época no clube.</p>
+        <EmptyState icon="📖" title="A tua história começa agora">
+          No fim de cada época fica aqui o lugar em que acabaste.
+        </EmptyState>
       ) : (
         <ul className="list">
           {[...game.history].reverse().map((h) => (

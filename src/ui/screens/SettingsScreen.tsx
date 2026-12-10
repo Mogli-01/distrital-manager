@@ -1,10 +1,16 @@
 import { useNavStore } from '../../store/useNavStore';
-import { useSettingsStore, type MatchSpeed } from '../../store/useSettingsStore';
+import { useSettingsStore, type MatchSpeed, type MatchView } from '../../store/useSettingsStore';
 import { Header, Segmented } from '../components/common';
+
+export const MATCH_VIEWS: readonly { value: MatchView; label: string }[] = [
+  { value: 'full', label: 'Jogo 2D' },
+  { value: 'key', label: 'Só lances' },
+  { value: 'text', label: 'Só texto' },
+];
 
 export function SettingsScreen() {
   const go = useNavStore((s) => s.go);
-  const { liveMatches, matchSpeed, assistantSubs, update } = useSettingsStore();
+  const { liveMatches, matchSpeed, assistantSubs, matchView, sounds, vibration, update } = useSettingsStore();
 
   return (
     <main className="screen">
@@ -49,6 +55,24 @@ export function SettingsScreen() {
           ]}
           onChange={(v) => update({ assistantSubs: v === 'auto' })}
         />
+      </div>
+
+      <div className="card">
+        <p className="setting-title">Como ver o jogo</p>
+        <Segmented<MatchView> label="Como ver o jogo" value={matchView} options={MATCH_VIEWS} onChange={(v) => update({ matchView: v })} />
+      </div>
+
+      <div className="card">
+        <p className="setting-title">Som e vibração</p>
+        <label className="check">
+          <input type="checkbox" checked={sounds} onChange={(e) => update({ sounds: e.target.checked })} /> Sons (apito, golos e bancada)
+        </label>
+        <label className="check">
+          <input type="checkbox" checked={vibration} onChange={(e) => update({ vibration: e.target.checked })} /> Vibrar nos golos
+        </label>
+        <p className="muted small">
+          Ficam desligados se o telemóvel pedir "reduzir movimento". A vibração não funciona no iPhone.
+        </p>
       </div>
 
       <p className="muted small footnote">As definições ficam guardadas neste aparelho.</p>

@@ -1,0 +1,61 @@
+:root {
+  /* Cores */
+  --bg: #0f1115;
+  --surface: #181b22;
+  --surface-2: #222632;
+  --line: #2c3140;
+  --text: #e8eaf0;
+  --muted: #9aa1b2;
+  --white: #fff;
+  --glass: #12151bf5;
+  --shadow: #0008;
+  /* Destaque: muda para a cor do clube do jogador (ver theme.ts). */
+  --accent: #3ddc84;
+  --accent-ink: #0b1a10;
+  --accent-soft: color-mix(in srgb, var(--accent) 16%, var(--bg));
+  /* Significado (nunca mudam com o clube) */
+  --good: #3ddc84;
+  --good-ink: #0b1a10;
+  --warn: #f2b84b;
+  --warn-bg: #3a2e12;
+  --bad: #ff6b6b;
+  --bad-bg: #3a1616;
+  --bad-text: #ff9b9b;
+  --win: #1f6b3d;
+  --draw: #555b68;
+  --loss: #8a2b2b;
+  /* Campo e gráficos */
+  --grass-1: #1c4b2c;
+  --grass-2: #1a4529;
+  --pitch-line: #ffffff55;
+  --side-home: #5ab0ff;
+  --side-away: #ffb454;
+
+  /* Espaçamentos */
+  --sp-1: 2px;
+  --sp-2: 4px;
+  --sp-3: 6px;
+  --sp-4: 8px;
+  --sp-5: 12px;
+  --sp-6: 16px;
+  --sp-7: 24px;
+  --sp-8: 48px;
+  --bar-h: 64px;
+
+  /* Raios */
+  --r-xs: 4px;
+  --r-sm: 8px;
+  --radius: 12px;
+  --r-lg: 18px;
+
+  /* Tipografia */
+  --font: system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;
+  --fs-2xs: 0.68rem;
+  --fs-xs: 0.75rem;
+  --fs-sm: 0.85rem;
+  --fs-md: 0.95rem;
+  --fs-lg: 1.2rem;
+  --fs-xl: 1.35rem;
+  --fs-2xl: 1.75rem;
+  --fs-3xl: 3rem;
+}
