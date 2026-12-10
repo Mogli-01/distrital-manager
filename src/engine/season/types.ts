@@ -53,6 +53,106 @@ export interface CompetitionState {
   knockout?: KnockoutState;
 }
 
+// ---------------------------------------------------------------- finanças e mercado
+
+export type IncomeKey = 'gate' | 'members' | 'sponsors' | 'prizes' | 'sales';
+export type ExpenseKey = 'wages' | 'travel' | 'maintenance' | 'scouting' | 'transfers' | 'bonuses';
+
+/** Contas de um mês do clube do jogador. */
+export interface MonthLedger {
+  /** "AAAA-MM". */
+  month: string;
+  income: Partial<Record<IncomeKey, number>>;
+  expense: Partial<Record<ExpenseKey, number>>;
+}
+
+export interface FinanceState {
+  /** Saldo de cada clube (euros). */
+  balances: Record<string, number>;
+  /** Contas mensais do clube do jogador (as mais recentes no fim). */
+  ledger: MonthLedger[];
+  /** Orçamento definido pela direção no início da época. */
+  budget: { wageMonthly: number; transfer: number };
+  /** Último mês já fechado ("AAAA-MM"). */
+  lastMonth: string;
+  /** Meses seguidos a fechar com saldo negativo. */
+  negativeMonths: number;
+}
+
+export type DealKind = 'transfer' | 'loan' | 'swap' | 'free' | 'renewal';
+
+/** Negociação em curso do jogador (o clube já aceitou; falta o contrato). */
+export interface Deal {
+  playerId: string;
+  kind: DealKind;
+  fee: number;
+  /** Empréstimo: parte do salário paga pelo clube do jogador. */
+  wageShare: number;
+  swapPlayerId: string | null;
+  /** Rondas de negociação com o jogador já gastas. */
+  rounds: number;
+  /** Última contraproposta do jogador. */
+  ask: ContractTerms | null;
+}
+
+export interface ContractTerms {
+  /** Salário mensal. */
+  wage: number;
+  /** Anos de contrato (1-5). */
+  years: number;
+  signingBonus: number;
+  releaseClause: number;
+}
+
+/** Proposta de outro clube por um jogador do clube do jogador. */
+export interface IncomingOffer {
+  id: number;
+  playerId: string;
+  fromClubId: string;
+  fee: number;
+  date: string;
+  status: 'open' | 'accepted' | 'rejected';
+}
+
+export interface TransferRecord {
+  date: string;
+  playerName: string;
+  fromClubId: string | null;
+  toClubId: string | null;
+  fee: number;
+  kind: DealKind | 'release';
+}
+
+export interface MarketState {
+  /** Jogadores sem contrato, disponíveis o ano todo. */
+  freeAgents: Record<string, Player>;
+  deal: Deal | null;
+  incoming: IncomingOffer[];
+  nextOfferId: number;
+  /** Transferências recentes (as mais recentes no fim). */
+  history: TransferRecord[];
+}
+
+export interface ScoutingState {
+  /** Conhecimento de cada jogador (0 = só um palpite, 1 = observado). */
+  known: Record<string, number>;
+  /** Observadores contratados. */
+  scouts: number;
+  /** Observações em curso: fica pronta na data `ready`. */
+  assignments: { playerId: string; ready: string }[];
+}
+
+export interface BoardState {
+  /** Confiança da direção no treinador (0-100). */
+  confidence: number;
+  /** Reputação do treinador (0-100): decide que clubes o querem. */
+  managerRep: number;
+  /** Despedido: tem de escolher uma das propostas para continuar. */
+  fired: boolean;
+  /** Clubes que querem contratar o treinador. */
+  offers: string[];
+}
+
 /** Objetivo da direção para a época. */
 export type Objective = 'promotion' | 'title' | 'topHalf' | 'survive';
 
@@ -225,6 +325,10 @@ export interface GameState {
   /** Caixa de mensagens, da mais recente para a mais antiga. */
   inbox: InboxMessage[];
   nextMessageId: number;
+  finance: FinanceState;
+  market: MarketState;
+  scouting: ScoutingState;
+  board: BoardState;
 }
 
 /** Um jogo pronto a jogar: quem joga e a seed. */

@@ -7,6 +7,7 @@ import { Emblem } from '../components/Emblem';
 import { ClubTab } from '../tabs/ClubTab';
 import { CompetitionTab } from '../tabs/CompetitionTab';
 import { HomeTab } from '../tabs/HomeTab';
+import { FiredScreen, MarketTab } from '../tabs/MarketTab';
 import { Inbox } from '../tabs/Inbox';
 import { PlayerSheet } from '../tabs/PlayerSheet';
 import { SquadTab } from '../tabs/SquadTab';
@@ -17,6 +18,7 @@ const TABS: { id: Tab; label: string; icon: string }[] = [
   { id: 'home', label: 'Início', icon: '⌂' },
   { id: 'squad', label: 'Plantel', icon: '👥' },
   { id: 'tactics', label: 'Táticas', icon: '▦' },
+  { id: 'market', label: 'Mercado', icon: '⇄' },
   { id: 'competition', label: 'Competição', icon: '🏆' },
   { id: 'club', label: 'Clube', icon: '🛡' },
 ];
@@ -69,7 +71,9 @@ export function GameScreen() {
         </header>
         <ErrorBanner />
 
-        {playerId ? (
+        {game.board.fired ? (
+          <FiredScreen />
+        ) : playerId ? (
           <PlayerSheet playerId={playerId} />
         ) : inbox ? (
           <Inbox />
@@ -78,6 +82,7 @@ export function GameScreen() {
             {tab === 'home' && <HomeTab />}
             {tab === 'squad' && <SquadTab />}
             {tab === 'tactics' && <TacticsTab />}
+            {tab === 'market' && <MarketTab />}
             {tab === 'competition' && <CompetitionTab />}
             {tab === 'club' && <ClubTab />}
           </>

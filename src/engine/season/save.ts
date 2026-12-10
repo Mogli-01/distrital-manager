@@ -4,7 +4,7 @@
 
 import type { GameState } from './types';
 
-export const SAVE_VERSION = 4;
+export const SAVE_VERSION = 5;
 
 type RawSave = Record<string, unknown> & { version?: unknown };
 export type Migration = (save: RawSave) => RawSave;
@@ -66,6 +66,15 @@ export const MIGRATIONS: Record<number, Migration> = {
       },
     };
   },
+  // v4 -> v5 (Parte 7): finanças, mercado, prospeção e direção.
+  // Os saldos e o orçamento preenchem-se ao carregar (ver completeEconomy).
+  4: (save) => ({
+    ...save,
+    finance: { balances: {}, ledger: [], budget: { wageMonthly: 0, transfer: 0 }, lastMonth: '', negativeMonths: 0 },
+    market: { freeAgents: {}, deal: null, incoming: [], nextOfferId: 1, history: [] },
+    scouting: { known: {}, scouts: 1, assignments: [] },
+    board: { confidence: 60, managerRep: 30, fired: false, offers: [] },
+  }),
 };
 
 export class SaveError extends Error {}

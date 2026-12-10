@@ -94,13 +94,16 @@ function pickSecondary(rng: Rng, position: Position): Position[] {
 }
 
 /** Salário mensal estimado (euros) conforme o nível: nos distritais muitos recebem quase nada. */
+/** Salário mensal típico (mínimo e máximo) por nível de divisão, em euros. */
+export const WAGE_RANGE: Record<number, [number, number]> = {
+  1: [8000, 60000], 2: [1500, 8000], 3: [900, 3000], 4: [400, 1500], 5: [0, 250], 6: [0, 120], 7: [0, 60],
+};
+
 function estimateWage(rng: Rng, level: number, overall: number): number {
-  const byLevel: Record<number, [number, number]> = {
-    1: [8000, 60000], 2: [1500, 8000], 3: [900, 3000], 4: [400, 1500], 5: [0, 400], 6: [0, 200], 7: [0, 100],
-  };
-  const [min, max] = byLevel[level] ?? [0, 100];
+  const [min, max] = WAGE_RANGE[level] ?? [0, 100];
   const quality = Math.min(1, Math.max(0, (overall - 30) / 40));
-  const value = min + (max - min) * (0.6 * quality + 0.4 * rng.next());
+  // Curva convexa: nos distritais a maioria recebe quase nada e só os melhores ganham algo.
+  const value = min + (max - min) * (0.7 * quality * quality + 0.3 * rng.next() * rng.next());
   const step = max >= 1000 ? 50 : 10;
   return Math.round(value / step) * step;
 }

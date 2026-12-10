@@ -67,6 +67,11 @@ interface GameStore {
   answer: (messageId: number, option: number) => Promise<void>;
   readMessage: (messageId: number) => Promise<void>;
   readAll: () => Promise<void>;
+  /**
+   * Ação do motor sobre uma cópia do jogo (mercado, finanças, direção), com gravação.
+   * Devolve o resultado, ou undefined se der erro (o erro fica em `error`).
+   */
+  act: <T>(fn: (g: GameState) => T) => Promise<T | undefined>;
   /** Continua a gravação mais recente. */
   continueLatest: () => Promise<void>;
   /** Nome do treinador escrito no ecrã inicial, para o próximo jogo novo. */
@@ -255,6 +260,21 @@ export const useGameStore = create<GameStore>((set, get) => {
       update((g) => {
         markAllRead(g);
       }),
+
+    act: async (fn) => {
+      const current = get().game;
+      if (!current) return undefined;
+      try {
+        const next = structuredClone(current);
+        const result = fn(next);
+        set({ game: next, error: null });
+        await saveToSlot(get().slot, next);
+        return result;
+      } catch (e) {
+        set({ error: message(e) });
+        return undefined;
+      }
+    },
 
     continueLatest: async () => {
       await get().refreshSlots();

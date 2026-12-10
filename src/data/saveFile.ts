@@ -3,6 +3,7 @@
 
 import { z } from 'zod';
 import { migrateSave, SaveError } from '../engine/season/save';
+import { completeEconomy } from '../engine/season/game';
 import type { GameState } from '../engine/season/types';
 import { FORMATIONS } from '../engine/match/types';
 import { ROLE_IDS } from '../engine/match/roles';
@@ -150,6 +151,65 @@ export const GameStateSchema = z.object({
     }),
   ),
   nextMessageId: int,
+  finance: z.object({
+    balances: z.record(z.string(), z.number()),
+    ledger: z.array(
+      z.object({
+        month: z.string(),
+        income: z.record(z.string(), z.number()),
+        expense: z.record(z.string(), z.number()),
+      }),
+    ),
+    budget: z.object({ wageMonthly: z.number(), transfer: z.number() }),
+    lastMonth: z.string(),
+    negativeMonths: nonNeg,
+  }),
+  market: z.object({
+    freeAgents: z.record(z.string(), PlayerSchema),
+    deal: z
+      .object({
+        playerId: z.string(),
+        kind: z.enum(['transfer', 'loan', 'swap', 'free', 'renewal']),
+        fee: z.number(),
+        wageShare: z.number(),
+        swapPlayerId: z.string().nullable(),
+        rounds: nonNeg,
+        ask: z.object({ wage: z.number(), years: int, signingBonus: z.number(), releaseClause: z.number() }).nullable(),
+      })
+      .nullable(),
+    incoming: z.array(
+      z.object({
+        id: int,
+        playerId: z.string(),
+        fromClubId: z.string(),
+        fee: z.number(),
+        date: z.string(),
+        status: z.enum(['open', 'accepted', 'rejected']),
+      }),
+    ),
+    nextOfferId: int,
+    history: z.array(
+      z.object({
+        date: z.string(),
+        playerName: z.string(),
+        fromClubId: z.string().nullable(),
+        toClubId: z.string().nullable(),
+        fee: z.number(),
+        kind: z.enum(['transfer', 'loan', 'swap', 'free', 'renewal', 'release']),
+      }),
+    ),
+  }),
+  scouting: z.object({
+    known: z.record(z.string(), z.number()),
+    scouts: nonNeg,
+    assignments: z.array(z.object({ playerId: z.string(), ready: z.string() })),
+  }),
+  board: z.object({
+    confidence: z.number(),
+    managerRep: z.number(),
+    fired: z.boolean(),
+    offers: z.array(z.string()),
+  }),
 });
 
 /** Converte texto JSON numa gravação válida e atual. Erros em PT-PT. */
@@ -172,5 +232,6 @@ export function validateSave(raw: unknown): GameState {
   }
   const state = result.data as GameState;
   if (!state.clubs[state.userClubId]) throw new SaveError('Gravação danificada: o clube do treinador não existe.');
+  completeEconomy(state);
   return state;
 }

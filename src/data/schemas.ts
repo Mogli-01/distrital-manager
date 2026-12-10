@@ -61,10 +61,23 @@ export const PlayerSchema = z.object({
     /** Salário mensal em euros. */
     wage: z.number().int().nonnegative(),
     expires: isoDate,
+    /** Cláusula de rescisão em euros (opcional). */
+    releaseClause: z.number().int().nonnegative().optional(),
   }),
   clubId: id,
   origin: z.enum(['real', 'generated']),
   anonymized: z.boolean(),
+  /** Emprestado por outro clube até ao fim da época. */
+  loan: z
+    .object({
+      fromClubId: id,
+      until: isoDate,
+      /** Parte do salário (0-1) paga pelo clube que recebe o jogador. */
+      wageShare: z.number().min(0).max(1),
+    })
+    .optional(),
+  /** Posto na lista de transferências pelo clube. */
+  listed: z.boolean().optional(),
 });
 export type Player = z.infer<typeof PlayerSchema>;
 

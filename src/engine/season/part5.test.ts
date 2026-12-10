@@ -142,12 +142,18 @@ describe('evolução dos jogadores', () => {
     const vets = Object.values(state.players).filter((p) => p.age >= 31 && p.age <= 32).map((p) => ({ id: p.id, ovr: ovr(p) }));
     const qualities: number[] = [];
     for (let i = 0; i < 10; i++) {
+      // Este teste é sobre a evolução: a direção não despede o treinador.
+      // …e renova os contratos de todo o plantel (senão os jovens saem em fim de contrato).
+      state.board.confidence = 100;
+      for (const p of squad(state)) p.contract.expires = '2099-06-30';
       playRestOfSeason(state);
       startNextSeason(state);
       qualities.push(divisionQuality(state, divisionId));
       if (i === 2) {
         // Ao fim de 3 épocas: os jovens evoluíram e os veteranos caíram.
-        const grown = youngGood.filter((y) => state.players[y.id] && ovr(state.players[y.id]!) - y.ovr >= 3);
+        // Desde a Parte 7 há transferências: um jogador pode ter mudado de clube ou ficado livre.
+        const find = (id: string) => state.players[id] ?? state.market.freeAgents[id];
+        const grown = youngGood.filter((y) => find(y.id) && ovr(find(y.id)!) - y.ovr >= 3);
         expect(grown.length).toBeGreaterThan(0);
         const declined = vets.filter((v) => state.players[v.id] && ovr(state.players[v.id]!) < v.ovr);
         expect(declined.length).toBeGreaterThan(vets.filter((v) => state.players[v.id]).length / 2);

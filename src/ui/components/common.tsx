@@ -77,5 +77,10 @@ export function ErrorBanner() {
 export const dateLabel = (iso: string) =>
   new Date(`${iso}T12:00:00Z`).toLocaleDateString('pt-PT', { weekday: 'short', day: 'numeric', month: 'short' });
 
-export const money = (v: number) =>
-  v >= 1_000_000 ? `${(v / 1_000_000).toLocaleString('pt-PT', { maximumFractionDigits: 1 })} M€` : `${Math.round(v / 1000).toLocaleString('pt-PT')} mil €`;
+export const money = (v: number) => {
+  const a = Math.abs(v);
+  const sign = v < 0 ? '-' : '';
+  if (a >= 1_000_000) return `${sign}${(a / 1_000_000).toLocaleString('pt-PT', { maximumFractionDigits: 1 })} M€`;
+  if (a >= 10_000) return `${sign}${Math.round(a / 1000).toLocaleString('pt-PT')} mil €`;
+  return `${sign}${Math.round(a).toLocaleString('pt-PT')} €`;
+};
