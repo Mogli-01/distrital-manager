@@ -651,3 +651,8 @@ optgroup { font-style: normal; }
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after { animation: none !important; transition: none !important; }
 }
+
+.warnings.error { position: sticky; top: var(--sp-4); z-index: 5; }
+.warnings.notice.good { background: var(--win); color: var(--white); }
+.warnings.notice.bad { background: var(--bad-bg); color: var(--bad-text); }
+.pending-note { margin: var(--sp-3) 0; color: var(--warn); font-weight: 600; }

@@ -1,7 +1,8 @@
 // Botão "Continuar", sempre visível por cima dos separadores, com o que falta tratar.
 
 import { useMemo } from 'react';
-import { matchReadiness, seasonLabel, userFixture, userNextFixture } from '../../engine/season';
+import { displayName } from '../../engine/match/engine';
+import { findPlayer, matchReadiness, seasonLabel, userFixture, userNextFixture } from '../../engine/season';
 import { useGameStore } from '../../store/useGameStore';
 import { useNavStore } from '../../store/useNavStore';
 import { useSettingsStore } from '../../store/useSettingsStore';
@@ -19,6 +20,8 @@ export function ContinueBar() {
   const today = useMemo(() => userFixture(game), [game]);
   const upcoming = useMemo(() => userNextFixture(game), [game]);
   const issues = useMemo(() => (!over && today ? matchReadiness(game) : []), [game, over, today]);
+  const deal = game.market.deal;
+  const dealPlayer = deal && deal.kind !== 'renewal' ? findPlayer(game, deal.playerId) : undefined;
   const blocked = issues.some((i) => i.level === 'block');
 
   const label = busy
@@ -40,6 +43,12 @@ export function ContinueBar() {
 
   return (
     <div className="continue-bar">
+      {dealPlayer && !busy && (
+        <button className="continue-warn" onClick={() => setTab('market')}>
+          <span className="ellipsis">⚠ {displayName(dealPlayer)} ainda não assinou</span>
+          <span>Negociar</span>
+        </button>
+      )}
       {issues.length > 0 && !busy && (
         <button className={`continue-warn ${blocked ? 'blocked' : ''}`} onClick={() => setTab('tactics')}>
           <span className="ellipsis">⚠ {issues[0]!.text}</span>

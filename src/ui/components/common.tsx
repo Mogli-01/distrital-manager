@@ -63,6 +63,18 @@ export function Bar({ value, max, tone }: { value: number; max: number; tone?: '
 export function ErrorBanner() {
   const error = useGameStore((s) => s.error);
   const clearError = useGameStore((s) => s.clearError);
+  const notice = useGameStore((s) => s.notice);
+  const notify = useGameStore((s) => s.notify);
+  if (!error && notice) {
+    return (
+      <div className={`warnings error notice ${notice.tone}`} role="status">
+        <span>{notice.text}</span>
+        <button className="btn ghost" onClick={() => notify(null)} aria-label="Fechar aviso">
+          ✕
+        </button>
+      </div>
+    );
+  }
   if (!error) return null;
   return (
     <div className="warnings error" role="alert">

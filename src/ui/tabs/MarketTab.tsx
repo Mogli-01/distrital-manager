@@ -248,7 +248,18 @@ export function ContractPanel() {
   const start = deal && p ? (deal.ask ?? contractDemand(game, p, deal.kind)) : null;
   const [terms, setTerms] = useState<ContractTerms | null>(start);
   const [reply, setReply] = useState<string | null>(null);
-  if (!deal || !p || !start) return null;
+  const notify = useGameStore((s) => s.notify);
+  if (!deal) return null;
+  if (!p || !start) {
+    return (
+      <div className="card">
+        <p>O jogador já não está disponível.</p>
+        <button className="btn" onClick={() => void act((g) => cancelDeal(g))}>
+          Fechar negociação
+        </button>
+      </div>
+    );
+  }
   const t = terms ?? start;
   const set = (k: keyof ContractTerms, v: number) => setTerms({ ...t, [k]: Number.isFinite(v) ? v : 0 });
 
@@ -256,12 +267,16 @@ export function ContractPanel() {
     return (
       <div className="card highlight">
         <strong>Empréstimo aceite pelo clube</strong>
+        <p className="pending-note">Ainda não é teu jogador: falta confirmares.</p>
         <p className="muted small">
           {displayName(p)} vem até ao fim da época. Pagas {Math.round(deal.wageShare * 100)}% do salário (
           {money(p.contract.wage * deal.wageShare)}/mês){deal.fee > 0 ? ` e ${money(deal.fee)} de taxa` : ''}.
         </p>
         <div className="actions">
-          <button className="btn primary" onClick={() => void act((g) => completeLoan(g))}>
+          <button className="btn primary" onClick={() =>
+              void act((g) => completeLoan(g)).then((x) => x && notify({ tone: 'good', text: `${displayName(x)} chegou por empréstimo e já está no teu plantel.` }))
+            }
+          >
             Confirmar empréstimo
           </button>
           <button className="btn ghost" onClick={() => void act((g) => cancelDeal(g))}>
@@ -275,8 +290,19 @@ export function ContractPanel() {
   const send = async () => {
     const r = await act((g) => offerContract(g, t));
     if (!r) return;
-    setReply(r.status === 'signed' ? `${displayName(p)} assinou!` : r.message);
-    if (r.status === 'counter') setTerms(r.ask);
+    if (r.status === 'counter') {
+      setReply(r.message);
+      setTerms(r.ask);
+      return;
+    }
+    setReply(null);
+    // Este painel fecha-se quando a negociação acaba: o resultado tem de ficar à vista.
+    if (r.status === 'signed') {
+      notify({ tone: 'good', text: deal.kind === 'renewal' ? `${displayName(p)} renovou contrato.` : `${displayName(p)} assinou e já está no teu plantel.` });
+    } else {
+      const over = !useGameStore.getState().game?.market.deal;
+      notify({ tone: 'bad', text: `${displayName(p)} ${deal.kind === 'renewal' ? 'não renovou' : 'não foi contratado'}. ${r.message}${over ? '' : ' Muda os valores e propõe outra vez.'}` });
+    }
   };
 
   return (
@@ -284,6 +310,11 @@ export function ContractPanel() {
       <strong>
         {DEAL_LABELS[deal.kind]}: contrato com {displayName(p)}
       </strong>
+      {deal.kind !== 'renewal' && (
+        <p className="pending-note">
+          {deal.kind === 'free' ? '' : 'O clube aceitou. '}Ainda não é teu jogador: falta ele assinar. Carrega em «Propor contrato».
+        </p>
+      )}
       <p className="muted small">
         {deal.fee > 0 ? `O clube aceitou ${money(deal.fee)}. ` : ''}Ronda {deal.rounds + 1} de 3. O jogador pede:{' '}
         {money(start.wage)}/mês, {start.years} ano(s), prémio de {money(start.signingBonus)}.
