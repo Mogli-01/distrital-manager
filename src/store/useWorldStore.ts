@@ -13,6 +13,7 @@ import {
   packageFileName,
   parsePackage,
   updateClub,
+  updateJuniors,
   updateSquad,
   worldFromEditor,
   type EditorData,
@@ -35,6 +36,7 @@ interface WorldState {
   save: (data: EditorData) => Promise<void>;
   saveClub: (club: Club) => Promise<void>;
   saveSquad: (clubId: string, squad: SquadEntry[]) => Promise<void>;
+  saveJuniors: (clubId: string, team: SquadEntry[]) => Promise<void>;
   importFile: (file: File) => Promise<{ summary: string; warnings: string[] }>;
   exportFile: (target: ExportTarget) => void;
   reset: () => Promise<void>;
@@ -71,6 +73,7 @@ export const useWorldStore = create<WorldState>((set, get) => ({
 
   saveClub: (club) => get().save(updateClub(get().editorData(), club)),
   saveSquad: (clubId, squad) => get().save(updateSquad(get().editorData(), clubId, squad)),
+  saveJuniors: (clubId, team) => get().save(updateJuniors(get().editorData(), clubId, team)),
 
   importFile: async (file) => {
     const pkg = parsePackage(await file.text());

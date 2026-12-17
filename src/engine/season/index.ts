@@ -36,6 +36,7 @@ export {
   MAX_SQUAD,
   MIN_SQUAD,
   JUNIOR_MAX_AGE,
+  MAX_GRADUATES,
   promoteJunior,
   releaseJunior,
   DAILY_RECOVERY,

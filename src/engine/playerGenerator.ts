@@ -207,32 +207,63 @@ const JUNIOR_TEMPLATE: readonly Position[] = [
   'GR', 'GR', 'DC', 'DC', 'DC', 'DD', 'DE', 'MDC', 'MC', 'MC', 'MC', 'MO', 'MD', 'ME', 'ED', 'EE', 'PL', 'PL',
 ];
 
-/** Equipa de juniores (16 a 18 anos, nomes sempre inventados) que já está no clube quando o treinador chega. */
-export function generateJuniorTeam(ctx: ClubContext, takenNumbers: ReadonlySet<number>, seed = 0): Player[] {
+/** Linha do campo, para saber que lugares os juniores reais já ocupam. */
+const LINE: Record<Position, number> = {
+  GR: 0, DC: 1, DD: 1, DE: 1, MDC: 2, MC: 2, MO: 2, MD: 2, ME: 2, ED: 3, EE: 3, PL: 3,
+};
+
+/**
+ * Equipa de juniores que já está no clube quando o treinador chega: os reais
+ * (18 e 19 anos) e, nos lugares que faltam, jogadores de 16 a 18 anos com nomes inventados.
+ */
+export function generateJuniorTeam(
+  ctx: ClubContext,
+  takenNumbers: ReadonlySet<number>,
+  seed = 0,
+  real: readonly SquadEntry[] = [],
+): Player[] {
   const rng = createRng(hashString(`juniors:${seed}:${ctx.clubId}:${ctx.seasonEndYear}`));
   const used = new Set(takenNumbers);
-  const names = new Set<string>();
-  return JUNIOR_TEMPLATE.map((position, i) => {
-    let number = 40;
-    while (used.has(number) && number < 99) number++;
+  const claim = (wanted: number) => {
+    let number = wanted;
+    if (used.has(number)) for (number = 40; used.has(number) && number < 99; ) number++;
     used.add(number);
+    return number;
+  };
+  const prefix = `${ctx.clubId}-j${ctx.seasonEndYear}`;
+  const team = real.map((entry, i) =>
+    completePlayer({ ...entry, id: `${prefix}-r${i + 1}`, number: claim(entry.number), origin: 'real' }, ctx),
+  );
+  const names = new Set(team.map((p) => p.name));
+  const covered = [0, 1, 2, 3].map((line) => team.filter((p) => LINE[p.position] === line).length);
+  JUNIOR_TEMPLATE.forEach((position, i) => {
+    const line = LINE[position];
+    if (covered[line]! > 0) {
+      covered[line]!--;
+      return;
+    }
+    // Com a equipa completa, só se acrescentam os guarda-redes que faltem.
+    if (team.length >= JUNIOR_TEMPLATE.length && position !== 'GR') return;
     let name = randomName(rng);
     while (names.has(name)) name = randomName(rng);
     names.add(name);
-    return completePlayer(
-      {
-        id: `${ctx.clubId}-j${ctx.seasonEndYear}-${i + 1}`,
-        name,
-        number,
-        // Idades repartidas, para não saírem todos na mesma época.
-        age: 16 + ((i + rng.int(0, 1)) % 3),
-        nationality: rng.weighted(NATIONALITIES),
-        position,
-        origin: 'generated',
-      },
-      ctx,
+    team.push(
+      completePlayer(
+        {
+          id: `${prefix}-${i + 1}`,
+          name,
+          number: claim(40),
+          // Idades repartidas, para não saírem todos na mesma época.
+          age: 16 + ((i + rng.int(0, 1)) % 3),
+          nationality: rng.weighted(NATIONALITIES),
+          position,
+          origin: 'generated',
+        },
+        ctx,
+      ),
     );
   });
+  return team;
 }
 
 /** Plantel gerado (22 jogadores) para um clube sem ficheiro de plantel. */

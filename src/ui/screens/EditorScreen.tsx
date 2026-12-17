@@ -1,4 +1,5 @@
 import { useMemo, useRef, useState } from 'react';
+import { juniorsOf } from '../../data/packages';
 import type { Club, SquadEntry } from '../../data/schemas';
 import { POSITIONS, type Position } from '../../engine/constants';
 import { useNavStore } from '../../store/useNavStore';
@@ -34,6 +35,7 @@ export function EditorScreen() {
         key={club.id}
         club={club}
         squad={data.squads[club.id] ?? []}
+        juniorTeam={juniorsOf(data)[club.id] ?? []}
         onBack={() => setClubId(null)}
       />
     );
@@ -180,10 +182,18 @@ const blankPlayer = (squad: readonly SquadEntry[]): SquadEntry => {
   return { name: '', number, position: 'MC', age: 22, nationality: 'Portugal', anonymized: false };
 };
 
-function ClubEditor({ club, squad, onBack }: { club: Club; squad: SquadEntry[]; onBack: () => void }) {
-  const { saveClub, saveSquad } = useWorldStore();
+interface ClubEditorProps {
+  club: Club;
+  squad: SquadEntry[];
+  juniorTeam: SquadEntry[];
+  onBack: () => void;
+}
+
+function ClubEditor({ club, squad, juniorTeam, onBack }: ClubEditorProps) {
+  const { saveClub, saveSquad, saveJuniors } = useWorldStore();
   const [draft, setDraft] = useState<Club>(club);
   const [players, setPlayers] = useState<SquadEntry[]>(squad);
+  const [juniors, setJuniors] = useState<SquadEntry[]>(juniorTeam);
   const [notice, setNotice] = useState<{ ok: boolean; text: string } | null>(null);
 
   const field = <K extends keyof Club>(key: K, value: Club[K]) => {
@@ -197,6 +207,7 @@ function ClubEditor({ club, squad, onBack }: { club: Club; squad: SquadEntry[]; 
     try {
       await saveClub(draft);
       await saveSquad(club.id, players.filter((p) => p.name.trim() !== '').map((p) => ({ ...p, name: p.name.trim() })));
+      await saveJuniors(club.id, juniors);
       setNotice({ ok: true, text: 'Guardado. Vale para os jogos novos.' });
     } catch (e) {
       setNotice({ ok: false, text: message(e) });
@@ -321,6 +332,36 @@ function ClubEditor({ club, squad, onBack }: { club: Club; squad: SquadEntry[]; 
       <button className="btn wide" onClick={() => setPlayers([...players, blankPlayer(players)])}>
         + Acrescentar jogador
       </button>
+
+      {juniors.length > 0 && (
+        <>
+          <h2>Juniores reais ({juniors.length})</h2>
+          <p className="muted small">Só jogadores com 18 ou 19 anos. O jogo completa a equipa com nomes inventados.</p>
+          <ul className="list">
+            {juniors.map((p, i) => (
+              <li key={p.number} className="card squad-edit">
+                <strong>{p.name}</strong>
+                <span className="muted small">
+                  {p.position} · {p.age} anos · n.º {p.number}
+                </span>
+                <div className="actions">
+                  <label className="check">
+                    <input
+                      type="checkbox"
+                      checked={p.anonymized}
+                      onChange={(e) => setJuniors(juniors.map((x, k) => (k === i ? { ...x, anonymized: e.target.checked } : x)))}
+                    />
+                    Anonimizar
+                  </label>
+                  <button className="btn ghost" onClick={() => setJuniors(juniors.filter((_, k) => k !== i))}>
+                    Remover
+                  </button>
+                </div>
+              </li>
+            ))}
+          </ul>
+        </>
+      )}
       <button className="btn primary wide" onClick={() => void saveAll()}>
         Guardar
       </button>

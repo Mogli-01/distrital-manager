@@ -52,3 +52,11 @@ Os 16 planteis foram recolhidos do zerozero.pt a 9/12/2026, com autorização do
 | `vasco-da-gama-sines` | Vasco da Gama AC (Sines) |
 | `comercio-industria` | UF Comércio e Indústria |
 | `pescadores-costa-caparica` | GD Pescadores da Costa de Caparica |
+
+## Juniores
+
+`src/data/juniors.json` tem os sub-19 reais por `clubId`, no mesmo formato.
+- Só entram jogadores com 18 ou 19 anos; o jogo recusa menores. Os lugares que faltam levam nomes inventados.
+- Recolhidos do zerozero.pt a 17/12/2026, por decisão do autor do projeto. Sem dados para o Lagameças.
+- As posições são gerais (Defesa = DC, Médio = MC, Avançado = PL). Números em falta foram atribuídos.
+- Para retirar um nome: `"anonymized": true`, ou apagar a linha.

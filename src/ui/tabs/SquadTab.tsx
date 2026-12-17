@@ -10,6 +10,7 @@ import {
   isAvailable,
   INTENSITY_LABELS,
   JUNIOR_MAX_AGE,
+  MAX_GRADUATES,
   MAX_SQUAD,
   teamSheet,
   type GameState,
@@ -105,8 +106,8 @@ function Juniors() {
   return (
     <div>
       <p className="muted small">
-        Equipa de juniores do clube (nomes inventados). Todos os anos chegam mais 3 a 6 jovens. Ficam nos juniores até aos {JUNIOR_MAX_AGE} anos; depois sobem
-        ao plantel (se houver lugar) ou saem. {full && `O plantel está cheio (${MAX_SQUAD}).`}
+        Os reais têm 18 ou 19 anos; os outros têm nomes inventados. Todos os anos chegam mais 3 a 6 jovens. Ficam nos juniores até aos {JUNIOR_MAX_AGE} anos; depois sobem
+        ao plantel os {MAX_GRADUATES} mais promissores (se houver lugar) e os outros saem. {full && `O plantel está cheio (${MAX_SQUAD}).`}
       </p>
       {juniors.length === 0 ? (
         <EmptyState icon="🌱" title="Não há juniores">

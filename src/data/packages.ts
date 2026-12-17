@@ -4,6 +4,7 @@
 
 import { z } from 'zod';
 import { formatIssues, loadWorld, parsePyramid, type World, type WorldFiles } from './loader';
+import { JuniorsFileSchema, loadJuniors, type JuniorTeams } from './juniors';
 import {
   AssociationSchema,
   ClubSchema,
@@ -33,6 +34,8 @@ export const PackageSchema = z.object({
   clubs: z.array(ClubSchema).default([]),
   /** Plantéis por id do clube. */
   squads: z.record(z.string(), SquadFileSchema).default({}),
+  /** Juniores reais (18 e 19 anos) por id do clube. */
+  juniors: JuniorsFileSchema.default({}),
 });
 export type DataPackage = z.infer<typeof PackageSchema>;
 
@@ -42,13 +45,18 @@ export interface EditorData {
   /** Todos os clubes (reais e os genéricos já fixados). */
   clubs: Club[];
   squads: Record<string, SquadEntry[]>;
+  /** Falta nos dados guardados antes de haver juniores reais: valem os incluídos no jogo. */
+  juniors?: JuniorTeams;
 }
+
+export const juniorsOf = (data: EditorData): JuniorTeams => data.juniors ?? loadJuniors(new Set(data.clubs.map((c) => c.id)));
 
 export function filesFromEditor(data: EditorData): WorldFiles {
   return {
     pyramid: data.pyramid,
     clubFiles: [{ clubs: data.clubs }],
     squadFiles: data.squads,
+    ...(data.juniors ? { juniors: data.juniors } : {}),
   };
 }
 
@@ -60,7 +68,7 @@ export function editorDataFrom(files: WorldFiles): EditorData {
     const parsed = SquadFileSchema.safeParse(raw);
     if (parsed.success && world.clubs.some((c) => c.id === id)) squads[id] = parsed.data;
   }
-  return { pyramid: parsePyramid(files.pyramid), clubs: world.clubs, squads };
+  return { pyramid: parsePyramid(files.pyramid), clubs: world.clubs, squads, juniors: world.juniorsByClub };
 }
 
 export function worldFromEditor(data: EditorData): World {
@@ -95,6 +103,7 @@ export function exportPackage(data: EditorData, target: ExportTarget): DataPacka
   const clubs = data.clubs.filter((c) => ids.has(c.divisionId));
   const clubIds = new Set(clubs.map((c) => c.id));
   const squads = Object.fromEntries(Object.entries(data.squads).filter(([id]) => clubIds.has(id)));
+  const juniors = Object.fromEntries(Object.entries(juniorsOf(data)).filter(([id]) => clubIds.has(id)));
   const name =
     target.scope === 'world' ? `Mundo ${pyramid.season}` : target.scope === 'association' ? `${target.id} ${pyramid.season}` : divisions[0]!.name;
   return {
@@ -108,6 +117,7 @@ export function exportPackage(data: EditorData, target: ExportTarget): DataPacka
     cups,
     clubs,
     squads,
+    juniors,
   };
 }
 
@@ -191,11 +201,15 @@ export function applyPackage(current: EditorData, pkg: DataPackage): ImportResul
     squads = Object.fromEntries(Object.entries({ ...current.squads, ...pkg.squads }).filter(([id]) => keep.has(id)));
   }
 
+  const kept = new Set(clubs.map((c) => c.id));
+  const base = pkg.scope === 'world' ? {} : juniorsOf(current);
+  const juniors = Object.fromEntries(Object.entries({ ...base, ...pkg.juniors }).filter(([id]) => kept.has(id)));
+
   // Validação final: a pirâmide tem de ser coerente e o mundo tem de carregar.
   let data: EditorData;
   let world: World;
   try {
-    data = { pyramid: parsePyramid(pyramid), clubs, squads };
+    data = { pyramid: parsePyramid(pyramid), clubs, squads, juniors };
     world = worldFromEditor(data);
   } catch (e) {
     throw new PackageError(e instanceof Error ? e.message : String(e));
@@ -227,4 +241,10 @@ export function updateSquad(data: EditorData, clubId: string, squad: SquadEntry[
   if (!parsed.success) throw new PackageError(`Plantel inválido: ${formatIssues(parsed.error)}`);
   squads[clubId] = parsed.data;
   return { ...data, squads };
+}
+
+export function updateJuniors(data: EditorData, clubId: string, team: SquadEntry[]): EditorData {
+  const parsed = JuniorsFileSchema.safeParse({ ...juniorsOf(data), [clubId]: team });
+  if (!parsed.success) throw new PackageError(`Juniores inválidos: ${formatIssues(parsed.error)}`);
+  return { ...data, juniors: parsed.data };
 }

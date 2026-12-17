@@ -15,6 +15,9 @@ export function fillJuniors(state: GameState): void {
     reputation: club.reputation,
     seasonEndYear: state.season.year + 1,
   };
+  // Os juniores reais só valem na época a que dizem respeito.
+  const { year, teams } = state.academies;
+  const real = year === state.season.year ? (teams[club.id] ?? []) : [];
   // Quem já subiu ao plantel nesta época não aparece outra vez.
-  for (const p of generateJuniorTeam(ctx, taken, state.seed)) if (!state.players[p.id]) state.juniors[p.id] = p;
+  for (const p of generateJuniorTeam(ctx, taken, state.seed, real)) if (!state.players[p.id]) state.juniors[p.id] = p;
 }

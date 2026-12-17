@@ -10,6 +10,7 @@ import type { GameState } from '../engine/season/types';
 import { FORMATIONS } from '../engine/match/types';
 import { ROLE_IDS } from '../engine/match/roles';
 import { CoachProfileSchema, LicenceSchema } from './coachProfile';
+import { JUNIORS_YEAR, JuniorsFileSchema, loadJuniors } from './juniors';
 import { loadRivalries, RivalriesSchema } from './rivalries';
 import { AssociationSchema, ClubSchema, CupSchema, DivisionSchema, FixtureSchema, PlayerSchema } from './schemas';
 
@@ -76,6 +77,7 @@ export const GameStateSchema = z.object({
   }),
   trainingLog: z.object({ weeks: nonNeg, growth: z.number(), physical: nonNeg, technical: nonNeg, tactical: nonNeg }),
   juniors: z.record(z.string(), PlayerSchema),
+  academies: z.object({ year: int, teams: JuniorsFileSchema }),
   dressing: z.object({
     benchStreak: z.record(z.string(), nonNeg),
     lastTalk: z.record(z.string(), int),
@@ -294,7 +296,10 @@ export function validateSave(raw: unknown): GameState {
   if (version < 7) state.rivalries = loadRivalries(new Set(Object.keys(state.clubs)));
   // Gravações anteriores à Parte 7A: os adversários ainda jogavam todos em 4-4-2.
   if (version < 8) completeCareer(state);
-  if (version < 9) fillJuniors(state);
+  if (version < 9) {
+    state.academies = { year: JUNIORS_YEAR, teams: loadJuniors(new Set(Object.keys(state.clubs))) };
+    fillJuniors(state);
+  }
   if (version < 6) chooseAiFormations(state);
   return state;
 }

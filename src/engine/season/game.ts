@@ -2,7 +2,7 @@
 // lesões e castigos, fim de época com subidas e descidas em toda a pirâmide.
 // As funções que mudam o estado alteram o objeto recebido; a store faz uma cópia antes.
 
-import type { Association, Club, Cup, Division, Player } from '../../data/schemas';
+import type { Association, Club, Cup, Division, Player, SquadEntry } from '../../data/schemas';
 import { overallFor } from '../overall';
 import { weekdayOf, daysBetween } from './calendar';
 import { createGenericClubs, createGenericDivision } from './generic';
@@ -107,6 +107,8 @@ export const DAILY_RECOVERY = 4.2;
 export const MIN_SQUAD = 20;
 /** Idade a partir da qual um júnior tem de subir ao plantel ou sair. */
 export const JUNIOR_MAX_AGE = 19;
+/** Quantos juniores sobem sozinhos ao plantel no fim de cada época. */
+export const MAX_GRADUATES = 4;
 
 export interface NewGameWorld {
   season: string;
@@ -119,6 +121,8 @@ export interface NewGameWorld {
   clubs: Club[];
   playersByClub: Record<string, Player[]>;
   rivalries?: Rivalry[];
+  /** Juniores reais por clube. */
+  juniorsByClub?: Record<string, SquadEntry[]>;
 }
 
 export interface NewGameOptions {
@@ -156,6 +160,7 @@ export function newGame({ world, userClubId, managerName, coach, seed }: NewGame
     training: { ...DEFAULT_TRAINING },
     trainingLog: { ...EMPTY_TRAINING_LOG },
     juniors: {},
+    academies: { year: Number(world.season.slice(0, 4)), teams: structuredClone(world.juniorsByClub ?? {}) },
     dressing: { benchStreak: {}, lastTalk: {}, promises: {} },
     progress: {},
     season: {
@@ -942,9 +947,10 @@ function ageAndYouth(state: GameState, nextYear: number) {
   // Juniores que passam da idade: sobem se houver lugar, senão saem.
   const moved: string[] = [];
   const left: string[] = [];
+  // Sobem os mais promissores; os outros seguem a vida noutro lado.
   for (const p of Object.values(state.juniors).sort((a, b) => b.potential - a.potential || a.id.localeCompare(b.id))) {
     if (p.age <= JUNIOR_MAX_AGE) continue;
-    if (clubPlayers(state, state.userClubId).length < MAX_SQUAD) {
+    if (moved.length < MAX_GRADUATES && clubPlayers(state, state.userClubId).length < MAX_SQUAD) {
       promoteJunior(state, p.id);
       moved.push(p.name);
     } else {
@@ -953,7 +959,7 @@ function ageAndYouth(state: GameState, nextYear: number) {
     }
   }
   if (moved.length > 0) addMessage(state, 'assistant', `Sobem dos juniores ao plantel: ${moved.join(', ')}.`);
-  if (left.length > 0) addMessage(state, 'assistant', `Sem lugar no plantel, saem dos juniores: ${left.join(', ')}.`);
+  if (left.length > 0) addMessage(state, 'assistant', `Passaram da idade e saem dos juniores: ${left.join(', ')}.`);
 
   // Só os clubes com plantel (os outros recebem plantel novo quando forem precisos).
   const withSquad = clubsWithSquads(state);
