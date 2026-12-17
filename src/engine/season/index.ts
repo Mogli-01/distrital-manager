@@ -137,6 +137,7 @@ export {
 } from './coachProfile';
 export * from './achievements';
 export * from './staff';
+export * from './juniors';
 export * from './coachMarket';
 export * from './career';
 export * from './rivalry';

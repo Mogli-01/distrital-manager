@@ -5,7 +5,7 @@
 import { emptyCareer } from './career';
 import type { GameState } from './types';
 
-export const SAVE_VERSION = 8;
+export const SAVE_VERSION = 9;
 
 type RawSave = Record<string, unknown> & { version?: unknown };
 export type Migration = (save: RawSave) => RawSave;
@@ -97,6 +97,8 @@ export const MIGRATIONS: Record<number, Migration> = {
     if (typeof managerRep === 'number') career.profile.reputation = managerRep;
     return { ...save, board: { ...board, offers: [] }, career };
   },
+  // v8 -> v9: equipa de juniores desde o início (criada ao carregar, ver validateSave).
+  8: (save) => save,
 };
 
 export class SaveError extends Error {}

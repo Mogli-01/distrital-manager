@@ -237,7 +237,7 @@ describe('gravações antigas', () => {
     for (let i = 0; i < 4; i++) playDay(s);
     const { career: _c, ...rest } = JSON.parse(serializeGame(s));
     const old = { ...rest, version: 7, board: { confidence: 70, managerRep: 44, fired: false, offers: ['montijo'] } };
-    expect(migrateSave(old).version).toBe(8);
+    expect(migrateSave(old).version).toBe(9);
     const loaded = parseSave(JSON.stringify(old));
     expect(loaded.career.profile.reputation).toBe(44);
     expect(loaded.career.profile.name).toBe('Ana Reis');
