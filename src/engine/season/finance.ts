@@ -145,6 +145,13 @@ function wageBills(state: GameState): Map<string, number> {
   return bills;
 }
 
+/** Um clube pequeno com um estádio grande só mantém a parte que usa: no máximo 40% da receita do mês. */
+const MAX_MAINTENANCE_SHARE = 0.4;
+
+export function maintenanceCost(capacity: number, level: number, yearlyRevenue: number): number {
+  return Math.round(Math.min(capacity * maintenancePerSeat(level), (yearlyRevenue / 12) * MAX_MAINTENANCE_SHARE));
+}
+
 /**
  * Fecha um mês para todos os clubes. O clube do jogador tem contas detalhadas;
  * os outros usam estimativas pela receita da divisão (sem plantel, também os salários).
@@ -163,7 +170,7 @@ export function closeMonth(state: GameState, month: string): void {
     if (!user && inSeason) income(state, id, 'gate', Math.round((revenue * 0.25) / 10), month);
     const wages = bills.get(id) ?? Math.round((revenue * aiWageRatio(state, id, revenue)) / 12);
     expense(state, id, 'wages', wages, month);
-    expense(state, id, 'maintenance', Math.round(club.capacity * maintenancePerSeat(level)), month);
+    expense(state, id, 'maintenance', maintenanceCost(club.capacity, level, revenue), month);
     if (!user && inSeason) expense(state, id, 'travel', Math.round((revenue * 0.04) / 10), month);
     if (user && state.scouting.scouts > 0) expense(state, id, 'scouting', state.scouting.scouts * scoutWage(level), month);
   }

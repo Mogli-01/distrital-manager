@@ -7,7 +7,7 @@ import { overallFor } from '../overall';
 import { boardSeasonEnd, fire, takeJob } from './board';
 import { managerOffers } from './coachMarket';
 import { fairWage, marketValue, revenueOf, wageCap, wageRange } from './economy';
-import { attendance, closeMonth, wageBill } from './finance';
+import { attendance, closeMonth, wageBill, maintenanceCost } from './finance';
 import { clubPlayers, newGame, playDay, playRestOfSeason, startNextSeason } from './game';
 import {
   aiOffersForUser,
@@ -398,5 +398,12 @@ describe('gravação v5', () => {
     expect(Object.keys(loaded.market.freeAgents).length).toBeGreaterThan(0);
     expect(loaded.finance.budget.wageMonthly).toBeGreaterThan(0);
     playDay(loaded);
+  });
+});
+
+describe('manutenção do estádio', () => {
+  it('um estádio enorme não arruína um clube da II Divisão', () => {
+    expect(maintenanceCost(21_498, 6, 30_000)).toBe(1000);
+    expect(maintenanceCost(500, 6, 30_000)).toBeLessThan(1000);
   });
 });

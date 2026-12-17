@@ -60,3 +60,5 @@ Os 16 planteis foram recolhidos do zerozero.pt a 9/12/2026, com autorização do
 - Recolhidos do zerozero.pt a 17/12/2026, por decisão do autor do projeto. Sem dados para o Lagameças.
 - As posições são gerais (Defesa = DC, Médio = MC, Avançado = PL). Números em falta foram atribuídos.
 - Para retirar um nome: `"anonymized": true`, ou apagar a linha.
+- Fabril, Pinhalnovense, Almada 2015 e D. João I estão na II Divisão, com plantel principal gerado. O Almada 2015 e o
+  D. João I não têm equipa sénior em prova em 2026/27: o lugar deles na II Divisão é inventado.
