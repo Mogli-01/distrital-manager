@@ -1,0 +1,10 @@
+{
+  "season": "2026/27",
+  "divisionId": "af-setubal-2div",
+  "clubs": [
+    {"id": "fabril-barreiro", "name": "GD Fabril do Barreiro", "shortName": "Fabril", "town": "Barreiro", "association": "AF Setúbal", "stadium": "Estádio Alfredo da Silva", "capacity": 21498, "colors": {"primary": "#1b7a3a", "secondary": "#ffffff"}, "reputation": 30, "budget": 30000, "divisionId": "af-setubal-2div", "estimated": ["colors", "reputation", "budget"]},
+    {"id": "pinhalnovense", "name": "CD Pinhalnovense", "shortName": "Pinhalnovense", "town": "Pinhal Novo", "association": "AF Setúbal", "stadium": "Campo Santos Jorge", "capacity": 2500, "colors": {"primary": "#1f4fa3", "secondary": "#ffffff"}, "reputation": 30, "budget": 30000, "divisionId": "af-setubal-2div", "estimated": ["colors", "reputation", "budget"]},
+    {"id": "almada-2015", "name": "AD Almada 2015", "shortName": "Almada 2015", "town": "Almada", "association": "AF Setúbal", "stadium": "Campo Dr. António Oliveira Cruz", "capacity": 100, "colors": {"primary": "#0d3b82", "secondary": "#ffffff"}, "reputation": 18, "budget": 18000, "divisionId": "af-setubal-2div", "estimated": ["colors", "reputation", "budget"]},
+    {"id": "d-joao-i", "name": "GD EB D. João I", "shortName": "D. João I", "town": "Baixa da Banheira", "association": "AF Setúbal", "stadium": "Campo Luciano Carreira", "capacity": 300, "colors": {"primary": "#c8102e", "secondary": "#ffffff"}, "reputation": 16, "budget": 16000, "divisionId": "af-setubal-2div", "estimated": ["colors", "reputation", "budget"]}
+  ]
+}

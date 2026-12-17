@@ -95,7 +95,11 @@ describe('juniores reais', () => {
   it('são todos maiores de idade e de clubes que existem', () => {
     const world = loadBundledWorld();
     const teams = Object.entries(world.juniorsByClub);
-    expect(teams.length).toBeGreaterThanOrEqual(15);
+    expect(teams.length).toBe(19);
+    expect(world.clubs.filter((c) => c.divisionId === 'af-setubal-2div')).toHaveLength(16);
+    for (const id of ['fabril-barreiro', 'pinhalnovense', 'almada-2015', 'd-joao-i']) {
+      expect(world.clubs.find((c) => c.id === id)?.divisionId).toBe('af-setubal-2div');
+    }
     for (const [id, team] of teams) {
       expect(world.clubs.some((c) => c.id === id)).toBe(true);
       for (const p of team) expect(p.age).toBeGreaterThanOrEqual(18);
