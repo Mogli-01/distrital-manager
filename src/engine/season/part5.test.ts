@@ -279,15 +279,19 @@ describe('formação (juniores)', () => {
     for (const club of world.clubs) {
       const state = newGame({ world, userClubId: club.id, managerName: 'T', seed: 3 });
       const juniors = Object.values(state.juniors);
-      expect(juniors).toHaveLength(18);
-      expect(juniors.filter((j) => j.position === 'GR')).toHaveLength(2);
-      expect(new Set(juniors.map((j) => j.name)).size).toBe(18);
+      expect(juniors.length).toBeGreaterThanOrEqual(18);
+      expect(juniors.filter((j) => j.position === 'GR').length).toBeGreaterThanOrEqual(2);
+      expect(new Set(juniors.map((j) => j.id)).size).toBe(juniors.length);
+      const real = juniors.filter((j) => j.origin === 'real');
+      expect(real).toHaveLength(world.juniorsByClub[club.id]?.length ?? 0);
+      // Menores nunca aparecem com nome real.
+      for (const j of real) expect(j.age).toBeGreaterThanOrEqual(18);
       const numbers = [...juniors, ...squad(state)].map((j) => j.number);
       expect(new Set(numbers).size).toBe(numbers.length);
       for (const j of juniors) {
-        expect(j).toMatchObject({ clubId: club.id, origin: 'generated' });
+        expect(j.clubId).toBe(club.id);
         expect(j.age).toBeGreaterThanOrEqual(16);
-        expect(j.age).toBeLessThanOrEqual(18);
+        expect(j.age).toBeLessThanOrEqual(19);
       }
     }
   });

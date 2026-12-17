@@ -2,7 +2,9 @@ import { describe, expect, it } from 'vitest';
 import { buildRealSquad, generateSquad } from '../engine/playerGenerator';
 import leagueJson from './leagues/af-setubal-1div-2026-27.json';
 import { bundledFiles, loadBundledWorld } from './bundled';
+import { JuniorsFileSchema } from './juniors';
 import { loadWorld } from './loader';
+import { editorDataFrom, exportPackage, juniorsOf, updateJuniors, worldFromEditor } from './packages';
 import { calculateOverall, LeagueFileSchema, PlayerSchema, SquadFileSchema } from './schemas';
 
 const ctx = { clubId: 'grandolense', divisionLevel: 5, reputation: 32, seasonEndYear: 2027 };
@@ -86,5 +88,34 @@ describe('plantéis', () => {
     expect(world.warnings).toEqual([]);
     expect(world.playersByClub.grandolense).toHaveLength(1);
     expect(world.playersByClub.grandolense![0]!.origin).toBe('real');
+  });
+});
+
+describe('juniores reais', () => {
+  it('são todos maiores de idade e de clubes que existem', () => {
+    const world = loadBundledWorld();
+    const teams = Object.entries(world.juniorsByClub);
+    expect(teams.length).toBeGreaterThanOrEqual(15);
+    for (const [id, team] of teams) {
+      expect(world.clubs.some((c) => c.id === id)).toBe(true);
+      for (const p of team) expect(p.age).toBeGreaterThanOrEqual(18);
+    }
+  });
+
+  it('o ficheiro recusa menores', () => {
+    const entry = { name: 'Teste', number: 9, position: 'PL', nationality: 'Portugal' };
+    expect(JuniorsFileSchema.safeParse({ montijo: [{ ...entry, age: 17 }] }).success).toBe(false);
+    expect(JuniorsFileSchema.safeParse({ montijo: [{ ...entry, age: 18 }] }).success).toBe(true);
+  });
+
+  it('o Editor anonimiza um júnior e o pacote leva-o', () => {
+    const data = editorDataFrom(bundledFiles());
+    const team = juniorsOf(data).montijo!.map((p, i) => ({ ...p, anonymized: i === 0 }));
+    const edited = updateJuniors(data, 'montijo', team);
+    expect(worldFromEditor(edited).juniorsByClub.montijo![0]!.anonymized).toBe(true);
+    expect(exportPackage(edited, { scope: 'division', id: 'af-setubal-1div' }).juniors.montijo![0]!.anonymized).toBe(true);
+    // Dados do Editor guardados antes de haver juniores reais.
+    const { juniors: _j, ...old } = data;
+    expect(Object.keys(worldFromEditor(old).juniorsByClub).length).toBeGreaterThanOrEqual(15);
   });
 });

@@ -98,7 +98,7 @@ export const MIGRATIONS: Record<number, Migration> = {
     return { ...save, board: { ...board, offers: [] }, career };
   },
   // v8 -> v9: equipa de juniores desde o início (criada ao carregar, ver validateSave).
-  8: (save) => save,
+  8: (save) => ({ ...save, academies: { year: 0, teams: {} } }),
 };
 
 export class SaveError extends Error {}

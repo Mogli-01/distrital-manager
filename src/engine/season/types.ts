@@ -1,7 +1,7 @@
 // Estado completo de um jogo do modo Carreira. Tem de ser JSON simples
 // (sem Map, Set, classes nem funções) para se gravar e carregar.
 
-import type { Association, Club, Cup, Division, Fixture, Player } from '../../data/schemas';
+import type { Association, Club, Cup, Division, Fixture, Player, SquadEntry } from '../../data/schemas';
 import type { RoleId } from '../match/roles';
 import type { SetPieces, Tactic } from '../match/types';
 import type { CoachProfile, LicenceLevel } from './coachProfile';
@@ -358,6 +358,8 @@ export interface GameState {
   trainingLog: TrainingLog;
   /** Escalão de juniores do clube do jogador (fora do plantel). */
   juniors: Record<string, Player>;
+  /** Juniores reais por clube, na época `year` (para quem muda de clube). */
+  academies: { year: number; teams: Record<string, SquadEntry[]> };
   dressing: Dressing;
   /** Variação do geral na última época, por jogador. */
   progress: Record<string, number>;

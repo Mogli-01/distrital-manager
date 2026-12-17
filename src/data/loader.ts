@@ -6,6 +6,7 @@
 import { buildRealSquad, type ClubContext } from '../engine/playerGenerator';
 import { createGenericClubs } from '../engine/season/generic';
 import type { Rivalry } from '../engine/season/types';
+import { loadJuniors, type JuniorTeams } from './juniors';
 import { loadRivalries } from './rivalries';
 import {
   ClubsFileSchema,
@@ -28,6 +29,8 @@ export interface World {
   /** Plantéis reais (só dos clubes com ficheiro); os outros são gerados quando são precisos. */
   playersByClub: Record<string, Player[]>;
   rivalries: Rivalry[];
+  /** Juniores reais (maiores de 18 anos) por clube. */
+  juniorsByClub: JuniorTeams;
   /** Problemas encontrados nos ficheiros (em PT-PT). */
   warnings: string[];
 }
@@ -38,6 +41,8 @@ export interface WorldFiles {
   clubFiles: readonly unknown[];
   /** Plantéis reais por clubId. */
   squadFiles: Record<string, unknown>;
+  /** Juniores reais por clubId; sem isto usam-se os incluídos no jogo. */
+  juniors?: JuniorTeams;
 }
 
 type Issue = { path: readonly PropertyKey[]; message: string };
@@ -136,7 +141,7 @@ function realSquads(world: Omit<World, 'playersByClub'>, squadFiles: Record<stri
   return playersByClub;
 }
 
-export function loadWorld({ pyramid: rawPyramid, clubFiles, squadFiles }: WorldFiles): World {
+export function loadWorld({ pyramid: rawPyramid, clubFiles, squadFiles, juniors }: WorldFiles): World {
   const pyramid = parsePyramid(rawPyramid);
   const warnings: string[] = [];
   const real = realClubs(pyramid, clubFiles, warnings);
@@ -148,6 +153,7 @@ export function loadWorld({ pyramid: rawPyramid, clubFiles, squadFiles }: WorldF
     cups: pyramid.cups,
     clubs,
     rivalries: loadRivalries(new Set(clubs.map((c) => c.id))),
+    juniorsByClub: juniors ?? loadJuniors(new Set(clubs.map((c) => c.id))),
     warnings,
   };
   return { ...base, playersByClub: realSquads(base, squadFiles) };
