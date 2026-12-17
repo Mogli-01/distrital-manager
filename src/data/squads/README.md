@@ -55,10 +55,15 @@ Os 16 planteis foram recolhidos do zerozero.pt a 9/12/2026, com autorização do
 
 ## Juniores
 
-`src/data/juniors.json` tem os sub-19 reais por `clubId`, no mesmo formato.
-- Só entram jogadores com 18 ou 19 anos; o jogo recusa menores. Os lugares que faltam levam nomes inventados.
-- Recolhidos do zerozero.pt a 17/12/2026, por decisão do autor do projeto. Sem dados para o Lagameças.
-- As posições são gerais (Defesa = DC, Médio = MC, Avançado = PL). Números em falta foram atribuídos.
-- Para retirar um nome: `"anonymized": true`, ou apagar a linha.
+`src/data/juniors.json` agrupa os sub-19 reais por `clubId`. Os dados de 2026/27
+combinam os plantéis anteriores com a folha Jogadores de `Juniores_AF_Setubal_2026-27.xlsx`
+(zerozero.pt, 17/12/2026). Dos 401 registos, 146 já estavam nos juniores e cinco
+nos seniores do mesmo clube. Os 250 restantes foram acrescentados aos juniores.
+
+- A correspondência usa clube, nome e posição. Os dois Rodrigo Silva dos Pescadores jogam em posições diferentes.
+- Os juniores B do Amora e do Comércio e Indústria juntam-se à formação já existente em `amora-b` e `comercio-industria`.
+- A idade pode ficar em branco (omitir `age`) ou ser um inteiro de 15 a 19. Quando falta, o jogo estima 16 a 18 anos e marca a idade com ≈. A nacionalidade em falta aparece como desconhecida.
+- As posições gerais correspondem a GR, DC, MC e PL. Os números em falta são atribuídos pelo jogo ou no ficheiro.
+- Para ocultar um nome no jogo, usar `"anonymized": true`. Para o retirar dos dados, apagar o registo.
 - Fabril, Pinhalnovense, Almada 2015 e D. João I estão na II Divisão, com plantel principal gerado. O Almada 2015 e o
   D. João I não têm equipa sénior em prova em 2026/27: o lugar deles na II Divisão é inventado.

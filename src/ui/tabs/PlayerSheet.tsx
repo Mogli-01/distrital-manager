@@ -95,7 +95,7 @@ export function PlayerSheet({ playerId }: { playerId: string }) {
 
       <dl className="info">
         <dt>Idade</dt>
-        <dd>{p.age} anos</dd>
+        <dd>{p.age} anos{p.ageEstimated && ' (idade estimada)'}</dd>
         {game.form[p.id] && (
           <>
             <dt>Forma</dt>
