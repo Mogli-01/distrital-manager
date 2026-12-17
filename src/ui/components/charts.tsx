@@ -144,3 +144,35 @@ export function XgChart({ shots, names, minutes }: { shots: readonly Shot[]; nam
     </svg>
   );
 }
+
+/** Reputação do treinador (0-100) ao longo do tempo. */
+export function ReputationChart({ log }: { log: readonly { date: string; value: number }[] }) {
+  const W = 340;
+  const H = 140;
+  const time = (iso: string) => Date.parse(iso);
+  const t0 = time(log[0]!.date);
+  const span = Math.max(1, time(log.at(-1)!.date) - t0);
+  const x = (iso: string) => 30 + ((time(iso) - t0) / span) * (W - 46);
+  const y = (v: number) => H - 22 - (v / 100) * (H - 34);
+  const last = log.at(-1)!;
+  return (
+    <svg className="chart" viewBox={`0 0 ${W} ${H}`} role="img" aria-label={`Reputação: começou em ${Math.round(log[0]!.value)} e está em ${Math.round(last.value)}`}>
+      {[0, 50, 100].map((v) => (
+        <g key={v}>
+          <line className="grid" x1="30" x2={W - 8} y1={y(v)} y2={y(v)} />
+          <text x="24" y={y(v) + 4} textAnchor="end">
+            {v}
+          </text>
+        </g>
+      ))}
+      <polyline className="line" points={log.map((p) => `${x(p.date)},${y(p.value)}`).join(' ')} />
+      <circle className="point" cx={x(last.date)} cy={y(last.value)} r="5" />
+      <text x="30" y={H - 4}>
+        {log[0]!.date.slice(0, 4)}
+      </text>
+      <text x={W - 8} y={H - 4} textAnchor="end">
+        {last.date.slice(0, 4)}
+      </text>
+    </svg>
+  );
+}

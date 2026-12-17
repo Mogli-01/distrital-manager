@@ -8,6 +8,8 @@ import { generateFreeAgents } from '../playerGenerator';
 import { createRng, deriveSeed, hashString } from '../rng';
 import { defaultClause, fairWage, marketValue, roundMoney, wageCap, yearsLeft } from './economy';
 import { expense, income, levelOfClub, wageBill } from './finance';
+import { careerSigning } from './career';
+import { edge } from './coachProfile';
 import { fansOnExit } from './fans';
 import { addMessage } from './inbox';
 import { cleanSetPieces } from './lineupEdit';
@@ -66,7 +68,7 @@ export function askingPrice(state: GameState, p: Player): number {
   const key = rank >= 0 && rank < 11 ? 1.4 : 1.1;
   const factor = p.listed ? 0.8 : key;
   const clause = p.contract.releaseClause;
-  const price = roundMoney(value * factor);
+  const price = roundMoney(value * factor * bargain(state));
   return clause !== undefined ? Math.min(price, clause) : price;
 }
 
@@ -209,6 +211,9 @@ export function cancelDeal(state: GameState): void {
 
 // ---------------------------------------------------------------- negociação de contrato
 
+/** Um bom negociador consegue preços e salários mais baixos. */
+const bargain = (state: GameState) => 1 - edge(state.career.profile, 'negotiation') * 0.01;
+
 /** O que o jogador quer ganhar no clube do jogador. */
 export function contractDemand(state: GameState, p: Player, kind: DealKind): ContractTerms {
   const level = userLevel(state);
@@ -217,7 +222,7 @@ export function contractDemand(state: GameState, p: Player, kind: DealKind): Con
   // Descer de divisão custa: pede mais. Renovar sai mais barato.
   const drop = kind === 'renewal' ? 1 : fromLevel < level ? 1.25 : 1.05;
   const base = Math.max(fair, Math.round(p.contract.wage * (kind === 'renewal' ? 1.05 : 1.1)));
-  const wage = Math.min(wageCap(level), Math.round(base * drop));
+  const wage = Math.min(wageCap(level), Math.round(base * drop * bargain(state)));
   const value = marketValue(p, level, seasonEndYear(state) + 2);
   return {
     wage: Math.min(Math.floor(wageCap(level)), roundWage(wage)),
@@ -379,6 +384,7 @@ function completeDeal(state: GameState, deal: Deal, t: ContractTerms): Player {
     p.contract = contract;
     movePlayer(state, p, user);
     state.scouting.known[p.id] = 1;
+    careerSigning(state);
     addMessage(state, 'board', `${p.name} assinou pelo clube`, {
       body: deal.fee > 0 ? `Custou ${deal.fee.toLocaleString('pt-PT')} €. Salário: ${t.wage.toLocaleString('pt-PT')} €/mês.` : `Salário: ${t.wage.toLocaleString('pt-PT')} €/mês.`,
     });
@@ -408,6 +414,7 @@ export function completeLoan(state: GameState): Player {
   p.loan = { fromClubId: from, until: seasonEnd(state), wageShare: deal.wageShare };
   state.scouting.known[p.id] = 1;
   state.market.deal = null;
+  careerSigning(state);
   addMessage(state, 'board', `${p.name} chega por empréstimo`, {
     body: `Até ao fim da época. Pagamos ${Math.round(deal.wageShare * 100)}% do salário.`,
   });

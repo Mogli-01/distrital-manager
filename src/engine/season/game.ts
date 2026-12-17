@@ -20,9 +20,23 @@ import { recordArrival, recordGraduate, recordSeason, seasonAwards } from './clu
 import { emptyFans } from './fans';
 import { userMatchAftermath } from './immersion';
 import { emptyPress } from './press';
-import { addMessage } from './inbox';
-import { boardAfterMatch, boardMonth, boardSeasonEnd, emptyBoard, takeJob } from './board';
-import { closeMonthsUntil, emptyFinance, initBalances, leaguePrizes, matchMoney, setBudget, settleAiBalances } from './finance';
+import { addMessage, currentDate } from './inbox';
+import { boardAfterMatch, boardMonth, boardSeasonEnd, emptyBoard, fire, seasonOffers, takeJob, unemployedOffers } from './board';
+import {
+  careerMonth,
+  careerNewSeason,
+  careerSeasonEnd,
+  contractEnds,
+  emptyCareer,
+  openSpell,
+  rebuildCareer,
+  resetStaff,
+  tickCourse,
+} from './career';
+import { coachMarketMonth, expireOffers, offersDuringSeason } from './coachMarket';
+import { changeReputation, edge, record, type CoachInput } from './coachProfile';
+import { extraRecovery, growthFactor } from './staff';
+import { levelOfClub, closeMonthsUntil, emptyFinance, initBalances, leaguePrizes, matchMoney, setBudget, settleAiBalances } from './finance';
 import {
   aiMarketMonth,
   aiOffersForUser,
@@ -34,7 +48,7 @@ import {
   refreshFreeAgents,
   returnLoans,
 } from './market';
-import { completeScouting, emptyScouting } from './scouting';
+import { addDays, completeScouting, emptyScouting } from './scouting';
 import { fairWage } from './economy';
 import { addFormRating, chooseAiFormations, formValue, matchContext, plannedTactic, pruneForm } from './matchday';
 import { applyMatchMorale, updateDressingRoom } from './morale';
@@ -110,6 +124,8 @@ export interface NewGameOptions {
   world: NewGameWorld;
   userClubId: string;
   managerName: string;
+  /** Idade, nacionalidade e estilo do treinador. */
+  coach?: Omit<CoachInput, 'name'>;
   seed: number;
 }
 
@@ -119,7 +135,7 @@ export function worldDivisions(world: NewGameWorld): Division[] {
   return world.divisions ?? (world.division ? [world.division] : []);
 }
 
-export function newGame({ world, userClubId, managerName, seed }: NewGameOptions): GameState {
+export function newGame({ world, userClubId, managerName, coach, seed }: NewGameOptions): GameState {
   if (!world.clubs.some((c) => c.id === userClubId)) throw new Error(`Clube ${userClubId} não existe`);
   const state: GameState = {
     version: SAVE_VERSION,
@@ -160,6 +176,7 @@ export function newGame({ world, userClubId, managerName, seed }: NewGameOptions
     market: emptyMarket(),
     scouting: emptyScouting(),
     board: emptyBoard(),
+    career: emptyCareer({}, 5, 50, `${world.season.slice(0, 4)}-07-01`),
     fans: emptyFans(),
     press: emptyPress(),
     rivalries: structuredClone(world.rivalries ?? []),
@@ -173,7 +190,10 @@ export function newGame({ world, userClubId, managerName, seed }: NewGameOptions
     }
   }
   startSeason(state, state.season.year);
-  state.board = emptyBoard(state.divisions[state.clubs[userClubId]!.divisionId]?.level ?? 5);
+  const level = state.divisions[state.clubs[userClubId]!.divisionId]?.level ?? 5;
+  state.career = emptyCareer({ ...coach, name: state.managerName }, level, state.clubs[userClubId]!.reputation, currentDate(state));
+  openSpell(state);
+  resetStaff(state);
   initBalances(state);
   refreshFreeAgents(state);
   setBudget(state);
@@ -190,7 +210,7 @@ export function newGame({ world, userClubId, managerName, seed }: NewGameOptions
 export function completeEconomy(state: GameState): void {
   if (Object.keys(state.finance.balances).length > 0) return;
   const level = state.divisions[state.clubs[state.userClubId]!.divisionId]?.level ?? 5;
-  state.board = emptyBoard(level);
+  state.board = emptyBoard();
   // Salários das gravações antigas passam para a escala nova (distritais quase amadores).
   for (const p of Object.values(state.players)) {
     const lvl = state.divisions[state.clubs[p.clubId]?.divisionId ?? '']?.level ?? level;
@@ -200,6 +220,20 @@ export function completeEconomy(state: GameState): void {
   refreshFreeAgents(state);
   setBudget(state);
   if (state.season.date) state.finance.lastMonth = state.season.date.slice(0, 7);
+}
+
+/** Gravações anteriores à Parte 7D: perfil, contrato, equipa técnica e percurso a partir do histórico. */
+export function completeCareer(state: GameState): void {
+  const club = state.clubs[state.userClubId]!;
+  const level = state.divisions[club.divisionId]?.level ?? 5;
+  const reputation = state.career.profile.reputation;
+  state.career = emptyCareer({ name: state.managerName }, level, club.reputation, currentDate(state));
+  state.career.profile.reputation = reputation;
+  state.career.profile.reputationLog = [{ date: currentDate(state), value: reputation }];
+  state.career.contract.until = state.season.year + 2;
+  resetStaff(state);
+  rebuildCareer(state);
+  if (state.board.fired) unemployedOffers(state);
 }
 
 /**
@@ -394,6 +428,14 @@ export function fixtureLabel(state: GameState, setup: FixtureSetup): string {
   return comp.knockout ? `${comp.name} · ${knockoutRoundName(comp, setup.fixture.round)}` : `${comp.name} · Jornada ${setup.fixture.round}`;
 }
 
+/** Pequena ajuda da tática do treinador, e de jogar no estilo que ele prefere. */
+function coachBoost(state: GameState, mentality: number): number {
+  if (state.board.fired) return 0;
+  const { profile } = state.career;
+  const style = mentality > 0 ? 'attacking' : mentality < 0 ? 'defensive' : 'balanced';
+  return edge(profile, 'tactics') * 0.02 + (style === profile.style ? 0.04 : 0);
+}
+
 /** Equipa para um jogo: o onze escolhido (ou o melhor disponível), com a tática do clube. */
 export function teamInput(state: GameState, clubId: string, rivalId?: string, atHome = true, index?: SquadIndex): TeamInput {
   const club = state.clubs[clubId]!;
@@ -401,8 +443,11 @@ export function teamInput(state: GameState, clubId: string, rivalId?: string, at
   const { lineup, bench } = teamSheet(state, clubId, tactic.formation, index);
   const setPieces = clubId === state.userClubId ? { ...state.setPieces } : undefined;
   const form: Record<string, number> = {};
-  for (const p of [...lineup.map((l) => l.player), ...bench]) form[p.id] = formValue(state.form[p.id]);
   const aiCoach = clubId !== state.userClubId;
+  const boost = aiCoach ? 0 : coachBoost(state, tactic.mentality);
+  for (const p of [...lineup.map((l) => l.player), ...bench]) {
+    form[p.id] = Math.min(1, Math.max(-1, formValue(state.form[p.id]) + boost));
+  }
   return { clubId, name: club.shortName, lineup, bench, tactic: { ...tactic }, autoSubs: true, aiCoach, form, setPieces };
 }
 
@@ -533,7 +578,10 @@ function teamOfTheRound(state: GameState, outputs: readonly MatchOutput[]): stri
 function recoverFitness(state: GameState, days: number) {
   const gain = Math.round(Math.min(WEEKLY_RECOVERY, Math.max(0, days) * DAILY_RECOVERY));
   if (gain <= 0) return;
-  for (const p of Object.values(state.players)) p.fitness = Math.min(100, p.fitness + gain);
+  const extra = extraRecovery(state);
+  for (const p of Object.values(state.players)) {
+    p.fitness = Math.min(100, p.fitness + gain + (p.clubId === state.userClubId ? extra : 0));
+  }
 }
 
 /** Cumpre um jogo de castigo / um jogo de lesão para os jogadores destes clubes. */
@@ -565,13 +613,15 @@ function isDetailed(state: GameState, comp: CompetitionState, setup: FixtureSetu
  * Joga o próximo dia de jogos em todas as competições. O jogo do clube do
  * jogador usa `userOutput` se vier (jogo ao vivo); senão é simulado como os outros.
  */
-export function playDay(state: GameState, userOutput?: MatchOutput): PlayedMatch[] {
-  if (state.board.fired) throw new Error('Foste despedido: escolhe um dos clubes que te querem.');
+export function playDay(state: GameState, userOutput?: MatchOutput, unemployed = false): PlayedMatch[] {
+  if (state.board.fired && !unemployed) throw new Error('Foste despedido ou saíste: escolhe um dos clubes que te querem.');
   if (state.season.finished) throw new Error('A época já acabou');
   const date = prepareDay(state);
   if (!date) throw new Error('A época já acabou');
   state.season.date = date;
   monthlyBusiness(state, date);
+  expireOffers(state, date);
+  tickCourse(state, date);
   completeScouting(state, date, (id) => findPlayer(state, id));
 
   const withSquad = clubsWithSquads(state);
@@ -617,8 +667,9 @@ export function playDay(state: GameState, userOutput?: MatchOutput): PlayedMatch
     applyMatch(state, m.setup.fixture, m.output);
     const { homeClubId, awayClubId } = m.setup.fixture;
     applyMatchMorale(state, homeClubId, awayClubId, m.output, index);
-    if (involves(m.setup.fixture, state.userClubId)) updateDressingRoom(state, m.output);
-    if (involves(m.setup.fixture, state.userClubId)) userMatchAftermath(state, m.setup, m.result, m.output);
+    if (!involves(m.setup.fixture, state.userClubId) || unemployed) continue;
+    updateDressingRoom(state, m.output);
+    userMatchAftermath(state, m.setup, m.result, m.output);
   }
   for (const [compId, matches] of byComp) {
     const comp = comps.get(compId)!;
@@ -655,7 +706,10 @@ function monthlyBusiness(state: GameState, date: string) {
   for (const month of closeMonthsUntil(state, date)) {
     const m = month.slice(5, 7);
     if (m === '07' || m === '08' || m === '01') aiMarketMonth(state, month);
+    careerMonth(state, month);
     boardMonth(state, month);
+    coachMarketMonth(state, month);
+    offersDuringSeason(state, month);
   }
 }
 
@@ -734,7 +788,27 @@ function boardReview(state: GameState) {
 
 /** Despedido: aceita a primeira proposta (simulação automática). */
 export function autoTakeJob(state: GameState): void {
-  if (state.board.fired && state.board.offers[0]) takeJob(state, state.board.offers[0]);
+  if (state.board.fired && state.board.offers[0]) takeJob(state, state.board.offers[0].clubId);
+}
+
+/** Semanas que passam quando um treinador sem clube espera por outras propostas. */
+export const WAIT_DAYS = 28;
+
+/**
+ * Sem clube: deixa passar umas semanas (o mundo continua a jogar) e chegam
+ * propostas novas. As notícias do clube antigo não interessam e são apagadas.
+ */
+export function waitForOffers(state: GameState): void {
+  if (!state.board.fired) throw new Error('Só podes esperar por propostas quando estás sem clube.');
+  const inbox = [...state.inbox];
+  const until = addDays(currentDate(state), WAIT_DAYS);
+  if (state.season.finished) startNextSeason(state);
+  else while (!state.season.finished && currentDate(state) < until) playDay(state, undefined, true);
+  const courseNews = state.inbox.filter((m) => m.from === 'career' && !inbox.some((x) => x.id === m.id));
+  state.inbox = [...courseNews, ...inbox];
+  // A cada mês parado, o nome vai-se esquecendo.
+  changeReputation(state.career.profile, -1, levelOfClub(state, state.userClubId), currentDate(state));
+  unemployedOffers(state, currentDate(state));
 }
 
 /** Joga os dias que faltam (simulação automática: se for despedido, aceita a primeira proposta). */
@@ -761,7 +835,10 @@ const ctxFor = (state: GameState, clubId: string, nextYear: number) => {
 function developAll(state: GameState) {
   const rounds = Math.max(1, totalRounds(state));
   const userTraining = trainingEffect(state.trainingLog);
-  const effectFor = (clubId: string): TrainingEffect => (clubId === state.userClubId ? userTraining : NEUTRAL_TRAINING);
+  const effectFor = (p: Player): TrainingEffect =>
+    p.clubId === state.userClubId
+      ? { ...userTraining, growth: userTraining.growth * growthFactor(state, p.age, p.position === 'GR') }
+      : NEUTRAL_TRAINING;
   state.progress = {};
   const year = state.season.year;
   for (const p of Object.values(state.players)) {
@@ -769,11 +846,11 @@ function developAll(state: GameState) {
     const apps = st && st.clubId === p.clubId ? st.apps : 0;
     const rating = st && st.apps > 0 ? st.ratingSum / st.apps : null;
     const rng = createRng(deriveSeed(state.seed, `dev-${year}-${p.id}`));
-    state.progress[p.id] = developPlayer(p, { apps, rating, rounds }, effectFor(p.clubId), rng);
+    state.progress[p.id] = developPlayer(p, { apps, rating, rounds }, effectFor(p), rng);
   }
   for (const p of Object.values(state.juniors)) {
     const rng = createRng(deriveSeed(state.seed, `dev-${year}-${p.id}`));
-    state.progress[p.id] = developPlayer(p, { apps: 0, rating: null, rounds }, userTraining, rng);
+    state.progress[p.id] = developPlayer(p, { apps: 0, rating: null, rounds }, effectFor(p), rng);
   }
 }
 
@@ -1139,14 +1216,20 @@ export function startNextSeason(state: GameState): SeasonSummary {
     if (seriesOf(state, division.id).length > 0) outcomes.set(division.id, divisionOutcome(state, division));
   }
   const summary = summarize(state, outcomes);
-  recordSeason(state, summary);
-  state.history.push(summary);
+  // Sem clube, ou acabado de chegar sem orientar um jogo: a época não conta para o treinador.
+  const counts = !state.board.fired && record(state.career.profile, 'seasonMatches') > 0;
+  if (counts) {
+    careerSeasonEnd(state, summary, state.season.competitions);
+    recordSeason(state, summary);
+    state.history.push(summary);
+  }
   const tables = new Map(
     state.season.competitions.filter((c) => c.kind === 'league').map((c) => [c.id, standingsOf(state, c).map((r) => r.clubId)]),
   );
   leaguePrizes(state, state.season.competitions, tables);
   const cupsWon = state.season.competitions.filter((c) => c.kind === 'cup' && c.knockout?.winners[0] === state.userClubId).length;
-  boardSeasonEnd(state, summary, cupsWon);
+  if (counts) boardSeasonEnd(state, summary, cupsWon);
+  if (contractEnds(state)) fire(state, 'A direção decidiu não renovar contigo.', 'expired');
   addMessage(state, 'board', summary.user.objectiveMet ? 'Objetivo cumprido!' : 'Objetivo falhado', {
     body: summary.user.promoted
       ? `Subida de divisão! A direção está radiante.`
@@ -1200,6 +1283,8 @@ export function startNextSeason(state: GameState): SeasonSummary {
 
   // 4. Nova época.
   startSeason(state, nextYear);
+  careerNewSeason(state);
+  if (counts || state.board.fired) seasonOffers(state, summary);
   refreshFreeAgents(state);
   setBudget(state);
   // Pré-época (julho): a janela de verão está aberta e chegam propostas.

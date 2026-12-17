@@ -10,6 +10,7 @@ export {
   advanceToUserMatch,
   playRestOfSeason,
   autoTakeJob,
+  waitForOffers,
   completeEconomy,
   divisionOutcome,
   startNextSeason,
@@ -129,6 +130,15 @@ export * from './finance';
 export * from './market';
 export * from './scouting';
 export * from './board';
+export {
+  NATIONALITIES, STYLE_LABELS, COACH_ATTRIBUTES, COACH_ATTRIBUTE_LABELS, COACH_ATTRIBUTE_HINTS, MIN_COACH_AGE, MAX_COACH_AGE,
+  requiredLicence, coachTotals, currentSpell,
+  type CoachProfile, type CoachStyle, type CoachAttribute, type CoachInput, type CoachSpell, type LicenceLevel, type ExitReason,
+} from './coachProfile';
+export * from './achievements';
+export * from './staff';
+export * from './coachMarket';
+export * from './career';
 export * from './rivalry';
 export * from './fans';
 export * from './press';

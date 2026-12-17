@@ -4,6 +4,7 @@
 import type { Association, Club, Cup, Division, Fixture, Player } from '../../data/schemas';
 import type { RoleId } from '../match/roles';
 import type { SetPieces, Tactic } from '../match/types';
+import type { CoachProfile, LicenceLevel } from './coachProfile';
 
 export interface StoredResult {
   homeGoals: number;
@@ -56,7 +57,7 @@ export interface CompetitionState {
 // ---------------------------------------------------------------- finanças e mercado
 
 export type IncomeKey = 'gate' | 'members' | 'sponsors' | 'prizes' | 'sales';
-export type ExpenseKey = 'wages' | 'travel' | 'maintenance' | 'scouting' | 'transfers' | 'bonuses';
+export type ExpenseKey = 'wages' | 'travel' | 'maintenance' | 'scouting' | 'transfers' | 'bonuses' | 'staff';
 
 /** Contas de um mês do clube do jogador. */
 export interface MonthLedger {
@@ -145,12 +146,50 @@ export interface ScoutingState {
 export interface BoardState {
   /** Confiança da direção no treinador (0-100). */
   confidence: number;
-  /** Reputação do treinador (0-100): decide que clubes o querem. */
-  managerRep: number;
-  /** Despedido: tem de escolher uma das propostas para continuar. */
+  /** Sem clube (despedido, demitido ou em fim de contrato): tem de escolher uma proposta. */
   fired: boolean;
-  /** Clubes que querem contratar o treinador. */
-  offers: string[];
+  /** Propostas de clubes para o treinador. */
+  offers: JobOffer[];
+}
+
+// ---------------------------------------------------------------- carreira do treinador
+
+export interface JobOffer {
+  clubId: string;
+  /** Salário mensal. */
+  wage: number;
+  /** Épocas de contrato. */
+  years: number;
+  objective: Objective;
+  /** Último dia para responder. */
+  expires: string;
+  /** Já se pediu uma melhoria (só se pode uma vez). */
+  negotiated: boolean;
+}
+
+export type StaffRole = 'assistant' | 'goalkeeping' | 'fitness' | 'scout';
+
+export interface StaffMember {
+  id: string;
+  name: string;
+  role: StaffRole;
+  /** Qualidade (1-20). */
+  ability: number;
+  /** Salário mensal. */
+  wage: number;
+}
+
+export interface CareerState {
+  profile: CoachProfile;
+  /** Contrato com o clube atual: acaba em junho do ano `until`. */
+  contract: { wage: number; until: number };
+  /** Curso em andamento. */
+  course: { level: LicenceLevel; ready: string } | null;
+  staff: Record<StaffRole, StaffMember | null>;
+  /** Treinadores dos clubes da IA. */
+  coaches: Record<string, { name: string; since: string }>;
+  /** Clubes sem treinador e desde quando. */
+  vacancies: Record<string, string>;
 }
 
 /** Objetivo da direção para a época. */
@@ -191,7 +230,7 @@ export interface TrainingLog {
   tactical: number;
 }
 
-export type Sender = 'board' | 'player' | 'assistant' | 'league' | 'press';
+export type Sender = 'board' | 'player' | 'assistant' | 'league' | 'press' | 'career';
 
 /** Pedido de conversa de um jogador; `answer` é a resposta escolhida (0-2). */
 export interface Talk {
@@ -334,6 +373,7 @@ export interface GameState {
   market: MarketState;
   scouting: ScoutingState;
   board: BoardState;
+  career: CareerState;
   fans: FansState;
   press: PressState;
   rivalries: Rivalry[];

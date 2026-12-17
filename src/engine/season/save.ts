@@ -2,9 +2,10 @@
 // Quando o GameState mudar de forma, sobe SAVE_VERSION e acrescenta uma migração
 // em MIGRATIONS que converte a versão anterior na nova.
 
+import { emptyCareer } from './career';
 import type { GameState } from './types';
 
-export const SAVE_VERSION = 7;
+export const SAVE_VERSION = 8;
 
 type RawSave = Record<string, unknown> & { version?: unknown };
 export type Migration = (save: RawSave) => RawSave;
@@ -87,6 +88,15 @@ export const MIGRATIONS: Record<number, Migration> = {
     rivalries: [],
     clubHistory: {},
   }),
+  // v7 -> v8 (Parte 7D): carreira do treinador.
+  // O perfil e o percurso constroem-se ao carregar, a partir do histórico (ver completeCareer).
+  7: (save) => {
+    const { managerRep, ...board } = save.board as { managerRep?: number; offers?: unknown };
+    const year = (save.season as { year?: number } | undefined)?.year ?? 2026;
+    const career = emptyCareer({ name: String(save.managerName ?? '') }, 5, 50, `${year}-07-01`);
+    if (typeof managerRep === 'number') career.profile.reputation = managerRep;
+    return { ...save, board: { ...board, offers: [] }, career };
+  },
 };
 
 export class SaveError extends Error {}

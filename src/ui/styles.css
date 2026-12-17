@@ -669,3 +669,10 @@ optgroup { font-style: normal; }
 .confetti span { position: absolute; top: -20px; width: 8px; height: 14px; border-radius: var(--r-xs); animation: confetti 3s linear infinite; }
 @keyframes confetti { to { transform: translateY(110vh) rotate(720deg); } }
 @media (prefers-reduced-motion: reduce) { .confetti { display: none; } }
+
+/* ---------- Parte 7D ---------- */
+.coach-attr { display: inline-flex; align-items: center; gap: var(--sp-4); }
+.coach-attr strong { min-width: 1.5em; text-align: right; }
+.message-icon.locked { filter: grayscale(1); opacity: 0.45; }
+.staff-row { background: transparent; padding-left: 0; padding-right: 0; }
+.stat-grid.four { grid-template-columns: repeat(4, 1fr); }

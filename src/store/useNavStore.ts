@@ -12,10 +12,13 @@ interface NavStore {
   playerId: string | null;
   /** Caixa de mensagens aberta. */
   inbox: boolean;
+  /** Ecrã da carreira aberto. */
+  career: boolean;
   go: (screen: Screen) => void;
   setTab: (tab: Tab) => void;
   openPlayer: (id: string | null) => void;
   openInbox: (open: boolean) => void;
+  openCareer: (open: boolean) => void;
 }
 
 export const useNavStore = create<NavStore>((set) => ({
@@ -23,8 +26,10 @@ export const useNavStore = create<NavStore>((set) => ({
   tab: 'home',
   playerId: null,
   inbox: false,
-  go: (screen) => set({ screen, playerId: null, inbox: false }),
-  setTab: (tab) => set({ tab, playerId: null, inbox: false }),
+  career: false,
+  go: (screen) => set({ screen, playerId: null, inbox: false, career: false }),
+  setTab: (tab) => set({ tab, playerId: null, inbox: false, career: false }),
   openPlayer: (playerId) => set({ playerId }),
-  openInbox: (inbox) => set({ inbox, playerId: null }),
+  openInbox: (inbox) => set({ inbox, playerId: null, career: false }),
+  openCareer: (career) => set({ career, playerId: null, inbox: false }),
 }));

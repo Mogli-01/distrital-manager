@@ -4,7 +4,8 @@ import type { World } from '../../data/loader';
 import type { Player } from '../../data/schemas';
 import { parseSave } from '../../data/saveFile';
 import { overallFor } from '../overall';
-import { boardSeasonEnd, fire, managerOffers, takeJob } from './board';
+import { boardSeasonEnd, fire, takeJob } from './board';
+import { managerOffers } from './coachMarket';
 import { fairWage, marketValue, revenueOf, wageCap, wageRange } from './economy';
 import { attendance, closeMonth, wageBill } from './finance';
 import { clubPlayers, newGame, playDay, playRestOfSeason, startNextSeason } from './game';
@@ -315,7 +316,7 @@ describe('direção', () => {
     expect(s.board.fired).toBe(true);
     expect(s.board.offers.length).toBeGreaterThan(0);
     expect(() => playDay(s)).toThrow(/despedido/);
-    const next = s.board.offers[0]!;
+    const next = s.board.offers[0]!.clubId;
     takeJob(s, next);
     expect(s.userClubId).toBe(next);
     expect(s.board.fired).toBe(false);
@@ -327,9 +328,10 @@ describe('direção', () => {
     const s = league();
     const start = s.board.confidence;
     const before = structuredClone(s.board);
+    const rep = s.career.profile.reputation;
     boardSeasonEnd(s, { user: { objectiveMet: true, promoted: true } } as never, 1);
     expect(s.board.confidence).toBeGreaterThan(start);
-    expect(s.board.managerRep).toBeGreaterThan(before.managerRep);
+    expect(s.career.profile.reputation).toBeGreaterThan(rep);
     s.board = before;
     boardSeasonEnd(s, { user: { objectiveMet: false, relegated: true } } as never, 0);
     expect(s.board.confidence).toBeLessThan(start);
@@ -337,13 +339,14 @@ describe('direção', () => {
 
   it('um treinador com boa reputação recebe propostas de divisões acima', () => {
     const s = newGame({ world: world(), userClubId: 'grandolense', managerName: 'T', seed: 4 });
-    s.board.managerRep = 70;
+    s.career.profile.reputation = 70;
+    s.career.profile.licence = 4;
     const offers = managerOffers(s, 'up');
     expect(offers.length).toBeGreaterThan(0);
     const level = (id: string) => s.divisions[s.clubs[id]!.divisionId]!.level;
     for (const c of offers) expect(level(c.id)).toBeLessThan(level(s.userClubId));
     fire(s, 'Teste.');
-    for (const id of s.board.offers) expect(level(id)).toBeGreaterThanOrEqual(level(s.userClubId));
+    for (const o of s.board.offers) expect(level(o.clubId)).toBeGreaterThanOrEqual(level(s.userClubId));
   });
 });
 

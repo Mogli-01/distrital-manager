@@ -158,7 +158,8 @@ describe('época da pirâmide inteira', () => {
 
   it('a época simula depressa', () => {
     // No PC demora ~2 s; o limite deixa margem para um telemóvel médio.
-    expect(seconds).toBeLessThan(10);
+    // Com todos os ficheiros de teste a correr ao mesmo tempo chega aos 10 s.
+    expect(seconds).toBeLessThan(15);
   });
 
   it('gravar e carregar no meio da época dá o mesmo jogo', () => {

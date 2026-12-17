@@ -8,6 +8,7 @@ import { hashString } from '../rng';
 import { scoutFee, scoutWage } from './economy';
 import { expense, levelOfClub } from './finance';
 import { addMessage } from './inbox';
+import { scoutingDaysFactor } from './staff';
 import type { GameState, ScoutingState } from './types';
 
 export const MAX_SCOUTS = 3;
@@ -79,7 +80,7 @@ export function startScouting(state: GameState, p: Player): string {
   const level = levelOfClub(state, state.userClubId);
   expense(state, state.userClubId, 'scouting', scoutFee(level));
   const near = state.clubs[p.clubId]?.association === state.clubs[state.userClubId]?.association;
-  const ready = addDays(today(state), near ? SCOUT_DAYS_NEAR : SCOUT_DAYS);
+  const ready = addDays(today(state), Math.round((near ? SCOUT_DAYS_NEAR : SCOUT_DAYS) * scoutingDaysFactor(state)));
   state.scouting.assignments.push({ playerId: p.id, ready });
   return ready;
 }

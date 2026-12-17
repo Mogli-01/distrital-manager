@@ -43,7 +43,7 @@ export function HomeTab() {
 
   return (
     <section>
-      {lastSummary && <SeasonEndCard />}
+      {lastSummary?.user.clubId === game.userClubId && <SeasonEndCard />}
 
       {game.season.finished ? (
         <div className="card highlight">
@@ -169,6 +169,12 @@ function ScoutReport({ game }: { game: GameState }) {
         <dd>
           {report.goalsFor} marcados, {report.goalsAgainst} sofridos
         </dd>
+        {report.coach && (
+          <>
+            <dt>Treinador</dt>
+            <dd>{report.coach}</dd>
+          </>
+        )}
         {report.danger && (
           <>
             <dt>Perigo</dt>

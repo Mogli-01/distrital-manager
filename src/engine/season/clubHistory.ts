@@ -2,6 +2,7 @@
 // linha do tempo; e os prémios da liga no fim da época.
 
 import type { MatchOutput } from '../match/types';
+import { careerDebut } from './career';
 import { addMessage } from './inbox';
 import type { AwardEntry, ClubHistory, GameState, MatchRecord, SeasonAwards, SeasonSummary } from './types';
 
@@ -68,6 +69,7 @@ export function recordMatch(state: GameState, m: UserMatch): void {
         body: `O jovem da formação jogou pela primeira vez na equipa principal, no jogo com ${rec.rival}. A bancada bateu palmas de pé.`,
       });
       p.morale = Math.min(100, p.morale + 10);
+      careerDebut(state);
     }
     r.apps++;
   }

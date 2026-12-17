@@ -4,10 +4,11 @@
 import { z } from 'zod';
 import { migrateSave, SaveError } from '../engine/season/save';
 import { chooseAiFormations } from '../engine/season/matchday';
-import { completeEconomy } from '../engine/season/game';
+import { completeCareer, completeEconomy } from '../engine/season/game';
 import type { GameState } from '../engine/season/types';
 import { FORMATIONS } from '../engine/match/types';
 import { ROLE_IDS } from '../engine/match/roles';
+import { CoachProfileSchema, LicenceSchema } from './coachProfile';
 import { loadRivalries, RivalriesSchema } from './rivalries';
 import { AssociationSchema, ClubSchema, CupSchema, DivisionSchema, FixtureSchema, PlayerSchema } from './schemas';
 
@@ -34,6 +35,10 @@ const TableEntrySchema = z.object({
 const MatchRecordSchema = z.object({ gf: nonNeg, ga: nonNeg, rival: z.string(), date: z.string() });
 const AwardSchema = z.object({
   playerId: z.string(), name: z.string(), clubId: z.string(), clubName: z.string(), position: z.string(), value: z.string(),
+});
+
+const StaffSchema = z.object({
+  id: z.string(), name: z.string(), role: z.enum(['assistant', 'goalkeeping', 'fitness', 'scout']), ability: z.number(), wage: z.number(),
 });
 
 export const GameStateSchema = z.object({
@@ -153,7 +158,7 @@ export const GameStateSchema = z.object({
     z.object({
       id: int,
       date: z.string(),
-      from: z.enum(['board', 'player', 'assistant', 'league', 'press']),
+      from: z.enum(['board', 'player', 'assistant', 'league', 'press', 'career']),
       title: z.string(),
       body: z.string().optional(),
       read: z.boolean(),
@@ -218,9 +223,25 @@ export const GameStateSchema = z.object({
   }),
   board: z.object({
     confidence: z.number(),
-    managerRep: z.number(),
     fired: z.boolean(),
-    offers: z.array(z.string()),
+    offers: z.array(
+      z.object({
+        clubId: z.string(), wage: z.number(), years: int, objective: ObjectiveSchema, expires: z.string(), negotiated: z.boolean(),
+      }),
+    ),
+  }),
+  career: z.object({
+    profile: CoachProfileSchema,
+    contract: z.object({ wage: z.number(), until: int }),
+    course: z.object({ level: LicenceSchema, ready: z.string() }).nullable(),
+    staff: z.object({
+      assistant: StaffSchema.nullable(),
+      goalkeeping: StaffSchema.nullable(),
+      fitness: StaffSchema.nullable(),
+      scout: StaffSchema.nullable(),
+    }),
+    coaches: z.record(z.string(), z.object({ name: z.string(), since: z.string() })),
+    vacancies: z.record(z.string(), z.string()),
   }),
   fans: z.object({ mood: z.number(), ticket: z.enum(['low', 'normal', 'high']) }),
   press: z.object({
@@ -271,6 +292,7 @@ export function validateSave(raw: unknown): GameState {
   const version = (raw as { version?: number }).version ?? 0;
   if (version < 7) state.rivalries = loadRivalries(new Set(Object.keys(state.clubs)));
   // Gravações anteriores à Parte 7A: os adversários ainda jogavam todos em 4-4-2.
+  if (version < 8) completeCareer(state);
   if (version < 6) chooseAiFormations(state);
   return state;
 }

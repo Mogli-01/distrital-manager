@@ -2,6 +2,7 @@
 
 import type { MatchOutput } from '../match/types';
 import { recordMatch } from './clubHistory';
+import { careerMatch } from './career';
 import { fansAfterMatch } from './fans';
 import { attendance } from './finance';
 import { conferenceAftermath, pressAfterMatch, pushRun } from './press';
@@ -18,6 +19,15 @@ export function userMatchAftermath(state: GameState, setup: FixtureSetup, result
   const people = attendance(state, homeClubId, awayClubId, setup.seed);
   pushRun(state, gf, ga);
   recordMatch(state, { rivalId, gf, ga, atHome, people, date, output });
+  careerMatch(state, {
+    gf,
+    ga,
+    league: !setup.knockout,
+    rivalry,
+    atHome,
+    full: people >= (state.clubs[homeClubId]?.capacity ?? Infinity) * 0.98,
+    output,
+  });
   fansAfterMatch(state, gf, ga, rivalry, atHome);
   conferenceAftermath(state, setup, gf, ga);
   pressAfterMatch(state, { setup, rivalId, rivalry, gf, ga, atHome, output });

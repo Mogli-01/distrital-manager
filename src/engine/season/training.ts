@@ -2,6 +2,7 @@
 // Mais intensidade = mais evolução, mais cansaço e mais risco de lesão.
 
 import { createRng, deriveSeed } from '../rng';
+import { injuryFactor, trainingQuality } from './staff';
 import type { GameState, Training, TrainingFocus, TrainingIntensity, TrainingLog } from './types';
 
 export const DEFAULT_TRAINING: Training = { focus: 'technical', intensity: 'normal' };
@@ -65,9 +66,10 @@ export function applyTrainingWeek(state: GameState): TrainingInjury[] {
   const e = trainingWeekEffect(t);
   const log = state.trainingLog;
   log.weeks++;
-  log.growth += e.growth;
+  log.growth += e.growth * trainingQuality(state);
   if (t.focus !== 'rest') log[t.focus]++;
 
+  const safety = injuryFactor(state);
   const injured: TrainingInjury[] = [];
   for (const p of Object.values(state.players)) {
     if (p.clubId !== state.userClubId) continue;
@@ -75,7 +77,7 @@ export function applyTrainingWeek(state: GameState): TrainingInjury[] {
     const status = state.status[p.id];
     if (!status || status.injury > 0 || e.injury === 0) continue;
     const rng = createRng(deriveSeed(state.season.seed, `train-${state.season.nextRound}-${p.id}`));
-    if (rng.next() < e.injury) {
+    if (rng.next() < e.injury * safety) {
       const rounds = rng.int(1, 3);
       status.injury = rounds;
       injured.push({ playerId: p.id, rounds });
