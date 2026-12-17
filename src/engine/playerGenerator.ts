@@ -202,6 +202,39 @@ export function generateYouth(
   });
 }
 
+/** Equipa de juniores: duas opções para quase todos os lugares. */
+const JUNIOR_TEMPLATE: readonly Position[] = [
+  'GR', 'GR', 'DC', 'DC', 'DC', 'DD', 'DE', 'MDC', 'MC', 'MC', 'MC', 'MO', 'MD', 'ME', 'ED', 'EE', 'PL', 'PL',
+];
+
+/** Equipa de juniores (16 a 18 anos, nomes sempre inventados) que já está no clube quando o treinador chega. */
+export function generateJuniorTeam(ctx: ClubContext, takenNumbers: ReadonlySet<number>, seed = 0): Player[] {
+  const rng = createRng(hashString(`juniors:${seed}:${ctx.clubId}:${ctx.seasonEndYear}`));
+  const used = new Set(takenNumbers);
+  const names = new Set<string>();
+  return JUNIOR_TEMPLATE.map((position, i) => {
+    let number = 40;
+    while (used.has(number) && number < 99) number++;
+    used.add(number);
+    let name = randomName(rng);
+    while (names.has(name)) name = randomName(rng);
+    names.add(name);
+    return completePlayer(
+      {
+        id: `${ctx.clubId}-j${ctx.seasonEndYear}-${i + 1}`,
+        name,
+        number,
+        // Idades repartidas, para não saírem todos na mesma época.
+        age: 16 + ((i + rng.int(0, 1)) % 3),
+        nationality: rng.weighted(NATIONALITIES),
+        position,
+        origin: 'generated',
+      },
+      ctx,
+    );
+  });
+}
+
 /** Plantel gerado (22 jogadores) para um clube sem ficheiro de plantel. */
 export function generateSquad(ctx: ClubContext): Player[] {
   const rng = createRng(hashString(`squad:${ctx.clubId}`));

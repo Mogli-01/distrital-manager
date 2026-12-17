@@ -36,6 +36,7 @@ import {
 import { coachMarketMonth, expireOffers, offersDuringSeason } from './coachMarket';
 import { changeReputation, edge, record, type CoachInput } from './coachProfile';
 import { extraRecovery, growthFactor } from './staff';
+import { fillJuniors } from './juniors';
 import { levelOfClub, closeMonthsUntil, emptyFinance, initBalances, leaguePrizes, matchMoney, setBudget, settleAiBalances } from './finance';
 import {
   aiMarketMonth,
@@ -194,6 +195,7 @@ export function newGame({ world, userClubId, managerName, coach, seed }: NewGame
   state.career = emptyCareer({ ...coach, name: state.managerName }, level, state.clubs[userClubId]!.reputation, currentDate(state));
   openSpell(state);
   resetStaff(state);
+  fillJuniors(state);
   initBalances(state);
   refreshFreeAgents(state);
   setBudget(state);

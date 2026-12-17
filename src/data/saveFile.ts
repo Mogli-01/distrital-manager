@@ -5,6 +5,7 @@ import { z } from 'zod';
 import { migrateSave, SaveError } from '../engine/season/save';
 import { chooseAiFormations } from '../engine/season/matchday';
 import { completeCareer, completeEconomy } from '../engine/season/game';
+import { fillJuniors } from '../engine/season/juniors';
 import type { GameState } from '../engine/season/types';
 import { FORMATIONS } from '../engine/match/types';
 import { ROLE_IDS } from '../engine/match/roles';
@@ -293,6 +294,7 @@ export function validateSave(raw: unknown): GameState {
   if (version < 7) state.rivalries = loadRivalries(new Set(Object.keys(state.clubs)));
   // Gravações anteriores à Parte 7A: os adversários ainda jogavam todos em 4-4-2.
   if (version < 8) completeCareer(state);
+  if (version < 9) fillJuniors(state);
   if (version < 6) chooseAiFormations(state);
   return state;
 }

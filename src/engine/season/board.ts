@@ -12,6 +12,7 @@ import { changeReputation, type ExitReason } from './coachProfile';
 import { addMessage, currentDate } from './inbox';
 import { emptyMarket } from './market';
 import { objectiveFor } from './objectives';
+import { fillJuniors } from './juniors';
 import { ensureSquad } from './pyramid';
 import type { BoardState, GameState, SeasonSummary } from './types';
 
@@ -185,6 +186,7 @@ export function takeJob(state: GameState, clubId: string): void {
   state.userLineup = null;
   state.setPieces = {};
   state.juniors = {};
+  fillJuniors(state);
   state.dressing = { benchStreak: {}, lastTalk: {}, promises: {} };
   state.market = { ...emptyMarket(), freeAgents: state.market.freeAgents, history: state.market.history };
   state.scouting.assignments = [];

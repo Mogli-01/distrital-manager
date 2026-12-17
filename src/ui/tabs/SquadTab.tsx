@@ -105,12 +105,12 @@ function Juniors() {
   return (
     <div>
       <p className="muted small">
-        Todos os anos chegam 3 a 6 jovens da formação. Ficam nos juniores até aos {JUNIOR_MAX_AGE} anos; depois sobem
+        Equipa de juniores do clube (nomes inventados). Todos os anos chegam mais 3 a 6 jovens. Ficam nos juniores até aos {JUNIOR_MAX_AGE} anos; depois sobem
         ao plantel (se houver lugar) ou saem. {full && `O plantel está cheio (${MAX_SQUAD}).`}
       </p>
       {juniors.length === 0 ? (
-        <EmptyState icon="🌱" title="Ainda não há juniores">
-          Os primeiros chegam da formação no fim da época. Até lá, o treino ajuda os jovens do plantel a crescer.
+        <EmptyState icon="🌱" title="Não há juniores">
+          Chegam mais jovens da formação no fim da época. Até lá, o treino ajuda os jovens do plantel a crescer.
         </EmptyState>
       ) : (
         <ul className="list">

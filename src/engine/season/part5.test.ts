@@ -258,7 +258,7 @@ describe('formação (juniores)', () => {
     const before = squad(state).length;
     playRestOfSeason(state);
     startNextSeason(state);
-    const juniors = Object.values(state.juniors);
+    const juniors = Object.values(state.juniors).filter((j) => j.id.includes('-y'));
     expect(juniors.length).toBeGreaterThanOrEqual(3);
     expect(juniors.length).toBeLessThanOrEqual(6);
     for (const j of juniors) expect(state.players[j.id]).toBeUndefined();
@@ -271,6 +271,34 @@ describe('formação (juniores)', () => {
     releaseJunior(state, b!.id);
     expect(state.juniors[b!.id]).toBeUndefined();
     expect(state.players[b!.id]).toBeUndefined();
+  });
+
+  it('há uma equipa de juniores completa desde o início em todos os clubes da I Divisão de Setúbal', () => {
+    const world = loadBundledLeague();
+    expect(world.clubs).toHaveLength(16);
+    for (const club of world.clubs) {
+      const state = newGame({ world, userClubId: club.id, managerName: 'T', seed: 3 });
+      const juniors = Object.values(state.juniors);
+      expect(juniors).toHaveLength(18);
+      expect(juniors.filter((j) => j.position === 'GR')).toHaveLength(2);
+      expect(new Set(juniors.map((j) => j.name)).size).toBe(18);
+      const numbers = [...juniors, ...squad(state)].map((j) => j.number);
+      expect(new Set(numbers).size).toBe(numbers.length);
+      for (const j of juniors) {
+        expect(j).toMatchObject({ clubId: club.id, origin: 'generated' });
+        expect(j.age).toBeGreaterThanOrEqual(16);
+        expect(j.age).toBeLessThanOrEqual(18);
+      }
+    }
+  });
+
+  it('gravações da versão 8 sem juniores recebem a equipa; quem já tem juniores fica igual', () => {
+    const state = fresh(3);
+    const raw = JSON.parse(serializeGame(state));
+    expect(Object.keys(parseSave(JSON.stringify({ ...raw, version: 8, juniors: {} })).juniors)).toHaveLength(18);
+    const one = Object.fromEntries(Object.entries(raw.juniors).slice(0, 1));
+    expect(Object.keys(parseSave(JSON.stringify({ ...raw, version: 8, juniors: one })).juniors)).toHaveLength(1);
+    expect(Object.keys(parseSave(JSON.stringify({ ...raw, juniors: {} })).juniors)).toHaveLength(0);
   });
 
   it('a reputação do clube melhora a qualidade dos jovens', () => {
