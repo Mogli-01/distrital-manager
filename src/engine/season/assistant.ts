@@ -5,6 +5,8 @@ import type { Formation } from '../match/types';
 import { overallFor } from '../overall';
 import { competitionOf, standings, userNextFixture } from './game';
 import { teamSheet } from './lineupEdit';
+import { coachName } from './coachMarket';
+import { staffAbility } from './staff';
 import { plannedTactic } from './matchday';
 import type { GameState, UserLineup } from './types';
 
@@ -47,6 +49,8 @@ export interface OpponentReport {
   danger: { player: Player; reason: string } | null;
   /** Conselho curto do adjunto. */
   advice: string;
+  /** Treinador adversário (só com um bom adjunto). */
+  coach?: string;
 }
 
 const ATTACKING = new Set(['PL', 'EE', 'ED', 'MO']);
@@ -90,6 +94,7 @@ export function opponentReport(state: GameState): OpponentReport | null {
   const form = recentForm(state, clubId);
   const tactic = plannedTactic(state, clubId, state.userClubId, !home);
 
+  const helper = staffAbility(state, 'assistant');
   let advice: string;
   if (form.length >= 3 && points(form) >= form.length * 2.2) advice = 'Estão em grande forma. Cuidado com o arranque do jogo.';
   else if (form.length >= 3 && points(form) <= form.length * 0.8) advice = 'Chegam em má fase. É uma boa altura para pressionar.';
@@ -105,7 +110,8 @@ export function opponentReport(state: GameState): OpponentReport | null {
     form,
     goalsFor: row?.goalsFor ?? 0,
     goalsAgainst: row?.goalsAgainst ?? 0,
-    danger: dangerousPlayer(state, clubId),
-    advice,
+    danger: helper > 0 ? dangerousPlayer(state, clubId) : null,
+    advice: helper > 0 ? advice : 'Sem adjunto não há análise do adversário. Contrata um em Carreira (Equipa técnica).',
+    ...(helper >= 10 ? { coach: coachName(state, clubId) ?? 'Sem treinador' } : {}),
   };
 }

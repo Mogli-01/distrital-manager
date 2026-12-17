@@ -16,7 +16,6 @@ import {
   scoutMonthlyCost,
   scoutVisitCost,
   searchPlayers,
-  takeJob,
   wageBill,
   windowLabel,
   type ContractTerms,
@@ -472,51 +471,3 @@ function Scouting() {
     </>
   );
 }
-
-// ---------------------------------------------------------------- despedimento
-
-export function FiredScreen() {
-  const game = useGameStore((s) => s.game)!;
-  const act = useGameStore((s) => s.act);
-  const setTab = useNavStore((s) => s.setTab);
-  const last = game.inbox.find((m) => m.from === 'board');
-  return (
-    <section>
-      <div className="card bad">
-        <strong>Foste despedido</strong>
-        <p className="muted small">{last?.body ?? 'A direção perdeu a confiança em ti.'}</p>
-      </div>
-      <h2>Clubes que te querem</h2>
-      <ul className="list">
-        {game.board.offers.map((id) => (
-          <JobOffer key={id} game={game} clubId={id} onTake={() => void act((g) => takeJob(g, id)).then(() => setTab('home'))} />
-        ))}
-      </ul>
-    </section>
-  );
-}
-
-export function JobOffer({ game, clubId, onTake }: { game: GameState; clubId: string; onTake: () => void }) {
-  const club = game.clubs[clubId];
-  if (!club) return null;
-  const division = game.divisions[club.divisionId];
-  return (
-    <li className="card">
-      <div className="row static">
-        <Emblem club={club} size={40} />
-        <span className="row-main">
-          <span className="row-title">{club.name}</span>
-          <span className="muted small">
-            {division?.name} · {club.town}
-          </span>
-        </span>
-      </div>
-      <div className="actions">
-        <button className="btn primary" onClick={onTake}>
-          Aceitar
-        </button>
-      </div>
-    </li>
-  );
-}
-

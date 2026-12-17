@@ -1,14 +1,15 @@
 // Direção: confiança no treinador (resultados e finanças), despedimento,
 // propostas de outros clubes e mudança de clube.
 
-import type { Club } from '../../data/schemas';
-import { createRng, deriveSeed } from '../rng';
 import { roundMoney } from './economy';
 import { levelOfClub, setBudget, wageBill } from './finance';
 import { recordArrival } from './clubHistory';
 import { emptyFans } from './fans';
 import { emptyPress } from './press';
-import { addMessage } from './inbox';
+import { celebrate, closeSpell, missingLicence, openSpell, resetStaff } from './career';
+import { createOffer, managerOffers, offerDeadline } from './coachMarket';
+import { changeReputation, type ExitReason } from './coachProfile';
+import { addMessage, currentDate } from './inbox';
 import { emptyMarket } from './market';
 import { objectiveFor } from './objectives';
 import { ensureSquad } from './pyramid';
@@ -21,11 +22,8 @@ export const FIRE_NEGATIVE_MONTHS = 6;
 
 const clamp = (v: number, lo = 0, hi = 100) => Math.min(hi, Math.max(lo, v));
 
-/** Reputação inicial do treinador pelo nível do clube. */
-export const startingManagerRep = (level: number) => clamp(20 + (7 - level) * 8);
-
-export function emptyBoard(level = 5): BoardState {
-  return { confidence: START_CONFIDENCE, managerRep: startingManagerRep(level), fired: false, offers: [] };
+export function emptyBoard(): BoardState {
+  return { confidence: START_CONFIDENCE, fired: false, offers: [] };
 }
 
 export function confidenceLabel(c: number): string {
@@ -70,6 +68,7 @@ export function boardMonth(state: GameState, month: string): void {
   // Bancada contente segura o treinador; bancada revoltada pede a cabeça dele.
   if (state.fans.mood >= 75) change(state, 1);
   else if (state.fans.mood <= 25) change(state, -1.5);
+  if (missingLicence(state)) change(state, -1);
   const neg = state.finance.negativeMonths;
   if (neg === 3) {
     addMessage(state, 'board', 'A direção está preocupada com as contas', {
@@ -100,22 +99,36 @@ function checkFiring(state: GameState, cause: 'results' | 'money' | 'season') {
   fire(state, money ? 'As contas estão no vermelho há demasiado tempo.' : 'Os resultados não convencem a direção.');
 }
 
-/** Despedimento: o treinador tem de escolher uma das propostas. */
-export function fire(state: GameState, reason: string): void {
+/** Saída do clube: o treinador fica à espera de uma proposta para continuar. */
+export function fire(state: GameState, reason: string, how: ExitReason = 'sacked'): void {
+  if (state.board.fired) return;
   state.board.fired = true;
-  state.board.managerRep = clamp(state.board.managerRep - 8);
-  state.board.offers = managerOffers(state, 'down').map((c) => c.id);
+  closeSpell(state, how);
+  const penalty = how === 'sacked' ? -8 : how === 'resigned' ? -2 : 0;
+  changeReputation(state.career.profile, penalty, levelOfClub(state, state.userClubId), currentDate(state));
+  unemployedOffers(state);
   const club = state.clubs[state.userClubId]?.name ?? 'O clube';
-  addMessage(state, 'board', `${club} despediu-te`, {
-    body: `${reason} Tens ${state.board.offers.length} propostas de outros clubes: escolhe uma para continuar.`,
-  });
+  const title = how === 'sacked' ? `${club} despediu-te` : how === 'resigned' ? `Deixaste o ${club}` : `Acabou o teu contrato com o ${club}`;
+  addMessage(state, 'board', title, { body: reason });
+}
+
+/** Propostas para quem está sem clube. */
+export function unemployedOffers(state: GameState, key = ''): void {
+  state.board.offers = managerOffers(state, 'down', 3, key).map((c) => createOffer(state, c, offerDeadline(state)));
+}
+
+/** O treinador demite-se. */
+export function resign(state: GameState): void {
+  if (state.board.fired) throw new Error('Já não tens clube.');
+  fire(state, 'Saíste por tua vontade. Escolhe o teu próximo clube.', 'resigned');
 }
 
 /** Fim de época: objetivo, subida ou descida mexem na confiança e na reputação. */
 export function boardSeasonEnd(state: GameState, summary: SeasonSummary, cupsWon: number): void {
+  if (state.board.fired) return;
   const u = summary.user;
   let delta = u.objectiveMet ? 15 : -20;
-  let rep = u.objectiveMet ? 4 : -4;
+  let rep = u.objectiveMet ? (exceeded(summary) ? 7 : 4) : -4;
   if (u.promoted) {
     delta += 15;
     rep += 8;
@@ -125,58 +138,48 @@ export function boardSeasonEnd(state: GameState, summary: SeasonSummary, cupsWon
     rep -= 6;
   }
   delta += cupsWon * 8;
-  rep += cupsWon * 4;
-  state.board.managerRep = clamp(state.board.managerRep + rep);
+  // Cada título, seja a liga ou uma taça.
+  rep += Math.max(cupsWon, summary.titles?.length ?? 0) * 4;
+  // Uma época inteira sem a licença exigida.
+  if (missingLicence(state) && !state.career.course) delta -= 15;
+  changeReputation(state.career.profile, rep, levelOfClub(state, state.userClubId), `${state.season.year + 1}-06-30`);
   change(state, delta);
   checkFiring(state, 'season');
   if (state.board.fired) return;
   if (state.board.confidence < START_CONFIDENCE) state.board.confidence = Math.max(state.board.confidence, 35);
-  // Propostas de clubes maiores para o treinador.
-  const offers = u.objectiveMet ? managerOffers(state, 'up') : [];
-  state.board.offers = offers.map((c) => c.id);
-  if (offers.length > 0) {
-    addMessage(state, 'board', `${offers.length === 1 ? 'Um clube quer' : `${offers.length} clubes querem`} contratar-te`, {
-      body: `${offers.map((c) => c.name).join(', ')}. Vê as propostas no separador Clube (Direção). Se não responderes, ficam sem efeito no início da época.`,
-    });
-  }
 }
 
-/** Nível mais alto a que a reputação do treinador chega. */
-export const reachLevel = (rep: number) => clamp(7 - Math.floor(rep / 14), 1, 7);
+/** Fez mais do que a direção pedia? */
+function exceeded(summary: SeasonSummary): boolean {
+  const { objective, position, promoted } = summary.user;
+  if (objective === 'topHalf') return !!promoted;
+  const teams = summary.divisions?.[0]?.table.length ?? 0;
+  return objective === 'survive' && position <= Math.ceil(teams / 2);
+}
 
-/**
- * Clubes interessados no treinador. "up": clubes de divisões acima (até onde a
- * reputação chega); "down": depois de um despedimento, clubes do mesmo nível ou abaixo.
- */
-export function managerOffers(state: GameState, dir: 'up' | 'down', count = 3): Club[] {
-  const level = levelOfClub(state, state.userClubId);
-  const reach = reachLevel(state.board.managerRep);
-  const [lo, hi] = dir === 'up' ? [Math.max(reach, 1), level - 1] : [level, Math.min(7, level + 1)];
-  const others = Object.values(state.clubs)
-    .filter((c) => c.id !== state.userClubId)
-    .sort((a, b) => a.reputation - b.reputation || a.id.localeCompare(b.id));
-  let candidates = others.filter((c) => {
-    const l = levelOfClub(state, c.id);
-    return l >= lo && l <= hi;
+/** No arranque da época nova: propostas para quem ficou sem clube ou fez uma boa época. */
+export function seasonOffers(state: GameState, summary: SeasonSummary): void {
+  if (state.board.fired) {
+    unemployedOffers(state);
+    return;
+  }
+  const deadline = `${state.season.year}-08-31`;
+  const clubs = summary.user.objectiveMet ? managerOffers(state, 'up') : [];
+  state.board.offers = clubs.map((c) => createOffer(state, c, deadline));
+  if (clubs.length === 0) return;
+  addMessage(state, 'career', `${clubs.length === 1 ? 'Um clube quer' : `${clubs.length} clubes querem`} contratar-te`, {
+    body: `${clubs.map((c) => c.name).join(', ')}. Vê as propostas em Carreira. Tens até 31 de agosto para responder.`,
   });
-  // Despedido: há sempre quem queira um treinador (nem que seja de mais longe).
-  if (candidates.length === 0 && dir === 'down') candidates = others;
-  if (candidates.length === 0) return [];
-  const rng = createRng(deriveSeed(state.seed, `manager-offers:${dir}:${state.season.year}:${state.season.date}`));
-  // Os clubes mais modestos de cada nível são os que se interessam.
-  const pool = candidates.slice(0, Math.max(count * 3, Math.ceil(candidates.length / 3)));
-  const wanted = dir === 'up' ? (rng.next() < 0.5 ? 1 : 2) : count;
-  const picked: Club[] = [];
-  while (picked.length < wanted && pool.length > 0) picked.push(pool.splice(rng.int(0, pool.length - 1), 1)[0]!);
-  return picked;
 }
 
 /** Aceita uma proposta: o treinador muda de clube (a meio ou no fim da época). */
 export function takeJob(state: GameState, clubId: string): void {
-  if (!state.board.offers.includes(clubId)) throw new Error('Este clube não te fez proposta.');
+  const offer = state.board.offers.find((o) => o.clubId === clubId);
+  if (!offer) throw new Error('Este clube não te fez proposta.');
   const club = state.clubs[clubId];
   if (!club) throw new Error('Clube não encontrado.');
   const old = state.clubs[state.userClubId];
+  closeSpell(state, 'moved');
   state.userClubId = clubId;
   ensureSquad(state, clubId);
   state.userLineup = null;
@@ -197,14 +200,23 @@ export function takeJob(state: GameState, clubId: string): void {
   state.board = { ...state.board, confidence: START_CONFIDENCE, fired: false, offers: [] };
   state.fans = emptyFans();
   state.press = emptyPress();
+  // As conversas com jogadores do clube antigo ficam para trás.
+  state.inbox = state.inbox.filter((m) => !m.talk || m.talk.answer !== null);
+  // Quem entra a meio da época (janeiro a junho) tem contrato a partir da época seguinte.
+  const firstSeason = Number(currentDate(state).slice(5, 7)) < 7 ? state.season.year + 1 : state.season.year;
+  state.career.contract = { wage: offer.wage, until: firstSeason + offer.years };
+  state.career.profile.records.seasonMatches = 0;
+  state.career.profile.records.seasonLosses = 0;
+  openSpell(state);
+  resetStaff(state);
   recordArrival(state);
+  celebrate(state);
   addMessage(state, 'board', `Bem-vindo ao ${club.name}, ${state.managerName}!`, {
     body: `${old ? `Deixas o ${old.name}. ` : ''}Orçamento salarial: ${state.finance.budget.wageMonthly.toLocaleString('pt-PT')} €/mês.`,
   });
 }
 
-/** Recusa as propostas em aberto (só quando não foi despedido). */
-export function declineOffers(state: GameState): void {
-  if (state.board.fired) throw new Error('Foste despedido: tens de escolher um clube.');
-  state.board.offers = [];
+/** Recusa uma proposta. */
+export function declineOffer(state: GameState, clubId: string): void {
+  state.board.offers = state.board.offers.filter((o) => o.clubId !== clubId);
 }

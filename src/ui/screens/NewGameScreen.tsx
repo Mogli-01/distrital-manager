@@ -1,6 +1,15 @@
 import { useEffect, useMemo, useState } from 'react';
 import type { Club, Division } from '../../data/schemas';
-import { jobOffers, OBJECTIVE_LABELS, objectiveFor } from '../../engine/season';
+import {
+  jobOffers,
+  MAX_COACH_AGE,
+  MIN_COACH_AGE,
+  NATIONALITIES,
+  OBJECTIVE_LABELS,
+  objectiveFor,
+  STYLE_LABELS,
+  type CoachStyle,
+} from '../../engine/season';
 import { useGameStore } from '../../store/useGameStore';
 import { useNavStore } from '../../store/useNavStore';
 import { useWorldStore } from '../../store/useWorldStore';
@@ -26,6 +35,9 @@ export function NewGameScreen() {
   const [selected, setSelected] = useState<Club | null>(null);
   const [starting, setStarting] = useState(false);
   const [unemployed, setUnemployed] = useState(false);
+  const [age, setAge] = useState(38);
+  const [nationality, setNationality] = useState('PT');
+  const [style, setStyle] = useState<CoachStyle>('balanced');
   const [offerSeed] = useState(() => Date.now() >>> 0);
 
   useEffect(() => {
@@ -65,7 +77,7 @@ export function NewGameScreen() {
   const start = async () => {
     if (!selected || free === null) return;
     setStarting(true);
-    await startNewGame(selected.id, managerDraft, free);
+    await startNewGame(selected.id, managerDraft, free, { age, nationality, style });
     setStarting(false);
     if (useGameStore.getState().game) {
       setTab('home');
@@ -104,6 +116,35 @@ export function NewGameScreen() {
         <span className="muted small">Nome do treinador</span>
         <input value={managerDraft} maxLength={30} placeholder="Treinador" onChange={(e) => setManagerDraft(e.target.value)} />
       </label>
+      <div className="field-row">
+        <label className="field">
+          <span className="muted small">Idade</span>
+          <select className="select" value={age} onChange={(e) => setAge(Number(e.target.value))}>
+            {Array.from({ length: MAX_COACH_AGE - MIN_COACH_AGE + 1 }, (_, i) => MIN_COACH_AGE + i).map((a) => (
+              <option key={a} value={a}>
+                {a} anos
+              </option>
+            ))}
+          </select>
+        </label>
+        <label className="field">
+          <span className="muted small">Nacionalidade</span>
+          <select className="select" value={nationality} onChange={(e) => setNationality(e.target.value)}>
+            {Object.entries(NATIONALITIES).map(([code, label]) => (
+              <option key={code} value={code}>
+                {label}
+              </option>
+            ))}
+          </select>
+        </label>
+      </div>
+      <p className="muted small">Estilo preferido</p>
+      <Segmented<CoachStyle>
+        label="Estilo preferido"
+        value={style}
+        onChange={setStyle}
+        options={(Object.keys(STYLE_LABELS) as CoachStyle[]).map((value) => ({ value, label: STYLE_LABELS[value] }))}
+      />
 
       <Segmented
         label="Como começar"

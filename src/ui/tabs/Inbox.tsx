@@ -10,6 +10,7 @@ export const SENDER_ICONS: Record<Sender, string> = {
   assistant: '📋',
   league: '🏆',
   press: '📰',
+  career: '🎓',
 };
 
 type Filter = 'all' | Sender;
@@ -21,6 +22,7 @@ const FILTERS: { value: Filter; label: string }[] = [
   { value: 'assistant', label: 'Adjunto' },
   { value: 'league', label: 'Liga' },
   { value: 'press', label: 'Imprensa' },
+  { value: 'career', label: 'Carreira' },
 ];
 
 export function Inbox() {

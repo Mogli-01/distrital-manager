@@ -3,18 +3,15 @@
 import { useState } from 'react';
 import {
   confidenceLabel,
-  declineOffers,
   OBJECTIVE_LABELS,
-  takeJob,
   wageBill,
   type ExpenseKey,
-  type GameState,
   type IncomeKey,
   type MonthLedger,
 } from '../../engine/season';
 import { useGameStore } from '../../store/useGameStore';
+import { useNavStore } from '../../store/useNavStore';
 import { Bar, money } from '../components/common';
-import { JobOffer } from './MarketTab';
 
 const INCOME: Record<IncomeKey, string> = {
   gate: 'Bilheteira',
@@ -30,6 +27,7 @@ const EXPENSE: Record<ExpenseKey, string> = {
   scouting: 'Prospeção',
   transfers: 'Transferências',
   bonuses: 'Prémios de assinatura',
+  staff: 'Equipa técnica',
 };
 const MONTHS = ['jan', 'fev', 'mar', 'abr', 'mai', 'jun', 'jul', 'ago', 'set', 'out', 'nov', 'dez'];
 const monthName = (m: string) => `${MONTHS[Number(m.slice(5, 7)) - 1]} ${m.slice(2, 4)}`;
@@ -129,8 +127,8 @@ function Line({ label, value }: { label: string; value: number }) {
 
 export function BoardView() {
   const game = useGameStore((s) => s.game)!;
-  const act = useGameStore((s) => s.act);
-  const { confidence, managerRep, offers } = game.board;
+  const openCareer = useNavStore((s) => s.openCareer);
+  const { confidence, offers } = game.board;
   return (
     <>
       <div className="card">
@@ -147,29 +145,16 @@ export function BoardView() {
         <dt>Objetivo</dt>
         <dd>{OBJECTIVE_LABELS[game.season.objective]}</dd>
         <dt>Reputação</dt>
-        <dd>{Math.round(managerRep)} (decide que clubes te querem)</dd>
+        <dd>{Math.round(game.career.profile.reputation)} (decide que clubes te querem)</dd>
+        <dt>Contrato</dt>
+        <dd>Até junho de {game.career.contract.until}</dd>
         <dt>Contas</dt>
         <dd className={game.finance.negativeMonths > 0 ? 'bad-text' : ''}>
           {game.finance.negativeMonths > 0 ? `${game.finance.negativeMonths} mês(es) seguidos no vermelho` : 'Em dia'}
         </dd>
       </dl>
-      <Offers game={game} offers={offers} onTake={(id) => void act((g) => takeJob(g, id))} onDecline={() => void act((g) => declineOffers(g))} />
-    </>
-  );
-}
-
-function Offers({ game, offers, onTake, onDecline }: { game: GameState; offers: string[]; onTake: (id: string) => void; onDecline: () => void }) {
-  if (offers.length === 0) return null;
-  return (
-    <>
-      <h2>Propostas para ti</h2>
-      <ul className="list">
-        {offers.map((id) => (
-          <JobOffer key={id} game={game} clubId={id} onTake={() => onTake(id)} />
-        ))}
-      </ul>
-      <button className="btn ghost wide" onClick={onDecline}>
-        Recusar todas e ficar
+      <button className="btn wide" onClick={() => openCareer(true)}>
+        {offers.length > 0 ? `Ver propostas para ti (${offers.length})` : 'Abrir a tua carreira'}
       </button>
     </>
   );

@@ -17,6 +17,8 @@ import {
   playDay,
   startNextSeason,
   userFixture,
+  ACHIEVEMENTS,
+  type CoachInput,
   type FixtureSetup,
   type GameState,
   type PlayedMatch,
@@ -72,6 +74,8 @@ interface GameStore {
    * Devolve o resultado, ou undefined se der erro (o erro fica em `error`).
    */
   act: <T>(fn: (g: GameState) => T) => Promise<T | undefined>;
+  /** Como `act`, mas para trabalho demorado: mostra que está ocupado. */
+  runBusy: (fn: (g: GameState) => void) => Promise<void>;
   /** Continua a gravação mais recente. */
   continueLatest: () => Promise<void>;
   /** Nome do treinador escrito no ecrã inicial, para o próximo jogo novo. */
@@ -83,7 +87,7 @@ interface GameStore {
   /** Primeira ranhura vazia, para um jogo novo ou importado. */
   freeSlot: () => Slot | null;
   setManagerDraft: (name: string) => void;
-  startNewGame: (clubId: string, managerName: string, slot: Slot) => Promise<void>;
+  startNewGame: (clubId: string, managerName: string, slot: Slot, coach?: Omit<CoachInput, 'name'>) => Promise<void>;
   playNextRound: (userOutput?: MatchOutput) => Promise<void>;
   nextSeason: () => Promise<void>;
   saveNow: (slot?: Slot) => Promise<void>;
@@ -106,6 +110,12 @@ export interface Notice {
 }
 
 const message = (e: unknown) => (e instanceof Error ? e.message : String(e));
+/** Aviso no ecrã quando uma ação desbloqueia conquistas. */
+function unlocked(before: GameState, after: GameState): { notice?: Notice } {
+  const fresh = ACHIEVEMENTS.filter((a) => after.career.profile.achievements[a.id] && !before.career.profile.achievements[a.id]);
+  if (fresh.length === 0) return {};
+  return { notice: { tone: 'good', text: `🏅 ${fresh.length > 1 ? 'Conquistas' : 'Conquista'}: ${fresh.map((a) => a.title).join(', ')}` } };
+}
 /** Deixa o browser desenhar antes de trabalho pesado (o ecrã nunca congela sem aviso). */
 const yieldToBrowser = () => new Promise<void>((r) => setTimeout(r, 0));
 
@@ -117,7 +127,7 @@ export const useGameStore = create<GameStore>((set, get) => {
     try {
       const next = structuredClone(current);
       const extra = change(next) ?? {};
-      set({ game: next, ...extra, error: null });
+      set({ game: next, ...unlocked(current, next), ...extra, error: null });
       await saveToSlot(get().slot, next);
     } catch (e) {
       set({ error: message(e) });
@@ -155,9 +165,9 @@ export const useGameStore = create<GameStore>((set, get) => {
     },
     setManagerDraft: (managerDraft) => set({ managerDraft }),
 
-    startNewGame: async (clubId, managerName, slot) => {
+    startNewGame: async (clubId, managerName, slot, coach) => {
       const world = useWorldStore.getState().world;
-      const game = newGame({ world, userClubId: clubId, managerName, seed: Date.now() >>> 0 });
+      const game = newGame({ world, userClubId: clubId, managerName, coach, seed: Date.now() >>> 0 });
       set({ game, slot, lastMatch: null, lastSummary: null, error: null });
       await saveToSlot(slot, game);
       await get().refreshSlots();
@@ -285,13 +295,21 @@ export const useGameStore = create<GameStore>((set, get) => {
       try {
         const next = structuredClone(current);
         const result = fn(next);
-        set({ game: next, error: null });
+        set({ game: next, ...unlocked(current, next), error: null });
         await saveToSlot(get().slot, next);
         return result;
       } catch (e) {
         set({ error: message(e) });
         return undefined;
       }
+    },
+
+    runBusy: async (fn) => {
+      if (get().busy) return;
+      set({ busy: true, notice: null });
+      await yieldToBrowser();
+      await update((g) => fn(g));
+      set({ busy: false });
     },
 
     continueLatest: async () => {

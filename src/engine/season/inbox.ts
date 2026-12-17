@@ -10,6 +10,7 @@ export const SENDER_LABELS: Record<Sender, string> = {
   assistant: 'Adjunto',
   league: 'Liga',
   press: 'Imprensa',
+  career: 'Carreira',
 };
 
 /** Data "atual" do jogo: a do último dia de jogos (ou o início da época). */

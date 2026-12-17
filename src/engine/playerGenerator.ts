@@ -69,6 +69,9 @@ const RELATED_POSITIONS: Record<Position, readonly Position[]> = {
   PL: ['MO', 'EE', 'ED'],
 };
 
+/** Nome português inventado (treinadores e técnicos). */
+export const randomName = (rng: Rng): string => `${rng.pick(FIRST_NAMES)} ${rng.pick(LAST_NAMES)}`;
+
 export function slugify(text: string): string {
   return text
     .normalize('NFD')

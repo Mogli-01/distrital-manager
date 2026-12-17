@@ -6,6 +6,7 @@ import type { MatchOutput } from '../match/types';
 import { overallFor } from '../overall';
 import { addMessage } from './inbox';
 import { clubSquad, teamSheet, type SquadIndex } from './lineupEdit';
+import { edge } from './coachProfile';
 import { rivalryBetween } from './rivalry';
 import type { GameState, InboxMessage } from './types';
 
@@ -55,6 +56,10 @@ export function applyMatchMorale(state: GameState, homeId: string, awayId: strin
     { clubId: awayId, gf: out.awayGoals, ga: out.homeGoals },
   ];
   for (const { clubId, gf, ga } of sides) {
+    // O treinador motivador puxa a moral para cima; o disciplinador evita amuos no banco.
+    const mine = clubId === state.userClubId && !state.board.fired;
+    const base = MORALE_BASE + (mine ? edge(state.career.profile, 'motivation') * 0.8 : 0);
+    const sulk = mine ? 1 - edge(state.career.profile, 'discipline') * 0.04 : 1;
     const result = (gf > ga ? 3 : gf < ga ? -3 : 0) * weight;
     const important = keyPlayers(state, clubId, index);
     for (const p of clubSquad(state, clubId, index)) {
@@ -65,10 +70,10 @@ export function applyMatchMorale(state: GameState, homeId: string, awayId: strin
       } else if (!available(state, p.id)) {
         d = result * 0.5;
       } else {
-        d = result * 0.5 - (important.has(p.id) ? 3 : 1);
+        d = result * 0.5 - (important.has(p.id) ? 3 : 1) * sulk;
       }
       // Puxa devagar para o valor normal, para não ficar preso nos extremos.
-      d += (MORALE_BASE - p.morale) * 0.05;
+      d += (base - p.morale) * 0.05;
       p.morale = clamp(p.morale + d);
     }
   }
