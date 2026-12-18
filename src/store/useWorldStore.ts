@@ -4,6 +4,7 @@
 import { del, get as idbGet, set as idbSet } from 'idb-keyval';
 import { create } from 'zustand';
 import { bundledFiles, loadBundledWorld } from '../data/bundled';
+import type { JuniorEntry } from '../data/juniors';
 import type { World } from '../data/loader';
 import type { Club, SquadEntry } from '../data/schemas';
 import {
@@ -36,7 +37,7 @@ interface WorldState {
   save: (data: EditorData) => Promise<void>;
   saveClub: (club: Club) => Promise<void>;
   saveSquad: (clubId: string, squad: SquadEntry[]) => Promise<void>;
-  saveJuniors: (clubId: string, team: SquadEntry[]) => Promise<void>;
+  saveJuniors: (clubId: string, team: JuniorEntry[]) => Promise<void>;
   importFile: (file: File) => Promise<{ summary: string; warnings: string[] }>;
   exportFile: (target: ExportTarget) => void;
   reset: () => Promise<void>;

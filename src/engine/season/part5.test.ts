@@ -284,8 +284,13 @@ describe('formação (juniores)', () => {
       expect(new Set(juniors.map((j) => j.id)).size).toBe(juniors.length);
       const real = juniors.filter((j) => j.origin === 'real');
       expect(real).toHaveLength(world.juniorsByClub[club.id]?.length ?? 0);
-      // Menores nunca aparecem com nome real.
-      for (const j of real) expect(j.age).toBeGreaterThanOrEqual(18);
+      for (const [i, j] of real.entries()) {
+        const entry = world.juniorsByClub[club.id]![i]!;
+        expect(j.name).toBe(entry.name);
+        expect(j.position).toBe(entry.position);
+        expect(!!j.ageEstimated).toBe(entry.age === undefined);
+        if (entry.age !== undefined) expect(j.age).toBe(entry.age);
+      }
       const numbers = [...juniors, ...squad(state)].map((j) => j.number);
       expect(new Set(numbers).size).toBe(numbers.length);
       for (const j of juniors) {
@@ -296,10 +301,20 @@ describe('formação (juniores)', () => {
     }
   });
 
+  it('a idade estimada mantém-se ao subir aos seniores e recarregar a carreira', () => {
+    const state = fresh(3, 'barreirense');
+    const junior = Object.values(state.juniors).find((p) => p.ageEstimated)!;
+    expect(junior.age).toBeLessThanOrEqual(18);
+    promoteJunior(state, junior.id);
+    const loaded = parseSave(serializeGame(state));
+    expect(loaded.players[junior.id]).toMatchObject({ name: junior.name, age: junior.age, ageEstimated: true });
+    expect(loaded.juniors[junior.id]).toBeUndefined();
+  });
+
   it('gravações da versão 8 sem juniores recebem a equipa; quem já tem juniores fica igual', () => {
     const state = fresh(3);
     const raw = JSON.parse(serializeGame(state));
-    expect(Object.keys(parseSave(JSON.stringify({ ...raw, version: 8, juniors: {} })).juniors)).toHaveLength(18);
+    expect(parseSave(JSON.stringify({ ...raw, version: 8, juniors: {} })).juniors).toEqual(raw.juniors);
     const one = Object.fromEntries(Object.entries(raw.juniors).slice(0, 1));
     expect(Object.keys(parseSave(JSON.stringify({ ...raw, version: 8, juniors: one })).juniors)).toHaveLength(1);
     expect(Object.keys(parseSave(JSON.stringify({ ...raw, juniors: {} })).juniors)).toHaveLength(0);

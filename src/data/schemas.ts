@@ -50,6 +50,7 @@ export const PlayerSchema = z.object({
   name: z.string().min(1),
   number: z.number().int().min(1).max(99),
   age: z.number().int().min(15).max(50),
+  ageEstimated: z.boolean().optional(),
   nationality: z.string().min(1),
   position: PositionSchema,
   secondaryPositions: z.array(PositionSchema),

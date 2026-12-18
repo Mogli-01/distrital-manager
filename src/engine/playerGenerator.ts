@@ -1,6 +1,7 @@
 // Criação de jogadores: a partir dos plantéis reais (atributos estimados)
 // ou gerados de raiz quando um clube ainda não tem plantel.
 
+import type { JuniorEntry } from '../data/juniors';
 import type { Player, SquadEntry } from '../data/schemas';
 import type { Position } from './constants';
 import { estimateAttributes } from './attributes';
@@ -116,6 +117,7 @@ interface PlayerBase {
   name: string;
   number: number;
   age: number;
+  ageEstimated?: boolean;
   nationality: string;
   position: Position;
   origin: Player['origin'];
@@ -213,14 +215,13 @@ const LINE: Record<Position, number> = {
 };
 
 /**
- * Equipa de juniores que já está no clube quando o treinador chega: os reais
- * (18 e 19 anos) e, nos lugares que faltam, jogadores de 16 a 18 anos com nomes inventados.
+ * Equipa de juniores do clube. Os lugares em falta levam jogadores gerados.
  */
 export function generateJuniorTeam(
   ctx: ClubContext,
   takenNumbers: ReadonlySet<number>,
   seed = 0,
-  real: readonly SquadEntry[] = [],
+  real: readonly JuniorEntry[] = [],
 ): Player[] {
   const rng = createRng(hashString(`juniors:${seed}:${ctx.clubId}:${ctx.seasonEndYear}`));
   const used = new Set(takenNumbers);
@@ -231,9 +232,15 @@ export function generateJuniorTeam(
     return number;
   };
   const prefix = `${ctx.clubId}-j${ctx.seasonEndYear}`;
-  const team = real.map((entry, i) =>
-    completePlayer({ ...entry, id: `${prefix}-r${i + 1}`, number: claim(entry.number), origin: 'real' }, ctx),
-  );
+  const team = real.map((entry, i) => {
+    const id = `${prefix}-r${i + 1}`;
+    // A estimativa é estável entre carreiras e nunca substitui uma idade conhecida.
+    const age = entry.age ?? (16 + (hashString(id) % 3));
+    return completePlayer({
+      ...entry, id, age, number: claim(entry.number), origin: 'real',
+      ...(entry.age === undefined ? { ageEstimated: true } : {}),
+    }, ctx);
+  });
   const names = new Set(team.map((p) => p.name));
   const covered = [0, 1, 2, 3].map((line) => team.filter((p) => LINE[p.position] === line).length);
   JUNIOR_TEMPLATE.forEach((position, i) => {

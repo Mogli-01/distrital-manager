@@ -106,7 +106,7 @@ function Juniors() {
   return (
     <div>
       <p className="muted small">
-        Os reais têm 18 ou 19 anos; os outros têm nomes inventados. Todos os anos chegam mais 3 a 6 jovens. Ficam nos juniores até aos {JUNIOR_MAX_AGE} anos; depois sobem
+        O símbolo ≈ indica uma idade estimada. Todos os anos chegam mais 3 a 6 jovens. Ficam nos juniores até aos {JUNIOR_MAX_AGE} anos; depois sobem
         ao plantel os {MAX_GRADUATES} mais promissores (se houver lugar) e os outros saem. {full && `O plantel está cheio (${MAX_SQUAD}).`}
       </p>
       {juniors.length === 0 ? (
@@ -123,7 +123,7 @@ function Juniors() {
                   <span className="row-title">{displayName(p)}</span>
                   <span className="muted small meters">
                     <span>{p.position}</span>
-                    <span>{p.age}a</span>
+                    <span>{p.ageEstimated && '≈'}{p.age}a</span>
                     <span>potencial {potentialLabel(p.potential - calculateOverall(p))}</span>
                   </span>
                 </span>
@@ -268,7 +268,7 @@ function PlayerRow({ game, player, role, onClick }: { game: GameState; player: P
         </span>
         <span className="muted small meters">
           <span>{player.position}</span>
-          <span>{player.age}a</span>
+          <span>{player.ageEstimated && '≈'}{player.age}a</span>
           <span className="meter" title={`Condição ${player.fitness}%`}>
             cond. <Bar value={player.fitness} max={100} tone="auto" />
           </span>
