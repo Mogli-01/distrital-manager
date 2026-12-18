@@ -14,7 +14,7 @@ import {
 } from '../../engine/match/engine';
 import { PITCH_LABELS, strictnessLabel, WEATHER_LABELS } from '../../engine/match/context';
 import { minuteReplay, type ReplayKey } from '../../engine/match/replay';
-import type { Intervention, MatchEvent, MatchOutput, Side, Tactic, TeamStats } from '../../engine/match/types';
+import type { Intervention, MatchEvent, MatchOutput, Side, Tactic, TeamStats, MatchEventType } from '../../engine/match/types';
 import { buildMatchInput, matchContext } from '../../engine/season';
 import { useGameStore } from '../../store/useGameStore';
 import { useNavStore } from '../../store/useNavStore';
@@ -69,6 +69,11 @@ const feedOf = (m: MatchState, visible: number) =>
 
 const clockText = (minute: number, extra: number) => `${minute}${extra ? `+${extra}` : ''}'`;
 
+/** No fim do jogo, o relato mostra só isto (o resto fica atrás de um botão). */
+const REPORT_EVENTS: ReadonlySet<MatchEventType> = new Set([
+  'kickoff', 'halftime', 'fulltime', 'extraTime', 'shootout', 'goal', 'penalty', 'penaltyMiss', 'yellow', 'red', 'injury', 'substitution',
+]);
+
 export function LiveMatchScreen() {
   const game = useGameStore((s) => s.game)!;
   const setup = useGameStore((s) => s.live)!;
@@ -90,6 +95,7 @@ export function LiveMatchScreen() {
   const [speed, setSpeed] = useState<MatchSpeed>(matchSpeed);
   const [output, setOutput] = useState<MatchOutput | null>(null);
   const [panel, setPanel] = useState<'subs' | 'tactic'>('subs');
+  const [fullFeed, setFullFeed] = useState(false);
   const [pending, setPending] = useState<Intervention[]>([]);
   const pendingRef = useRef<Intervention[]>([]);
   pendingRef.current = pending;
@@ -297,9 +303,11 @@ export function LiveMatchScreen() {
         />
       )}
 
-      <h2>Relato</h2>
+      <h2>{output && !fullFeed ? 'Lances principais' : 'Relato'}</h2>
       <ul className="feed">
-        {feedOf(match, visible).map(({ e, i }) => (
+        {feedOf(match, visible)
+          .filter(({ e }) => !output || fullFeed || REPORT_EVENTS.has(e.type))
+          .map(({ e, i }) => (
           <li key={i} className={`ev ev-${e.type} ${e.side === side ? 'mine' : e.side ? 'theirs' : ''}`}>
             <span className="ev-min">{clockText(e.minute, e.extra)}</span>
             <span className="ev-icon" aria-hidden>
@@ -309,6 +317,11 @@ export function LiveMatchScreen() {
           </li>
         ))}
       </ul>
+      {output && (
+        <button className="btn ghost wide" onClick={() => setFullFeed(!fullFeed)} aria-expanded={fullFeed}>
+          {fullFeed ? 'Mostrar só os lances principais' : `Ver o relato completo (${match.events.length} lances)`}
+        </button>
+      )}
     </main>
   );
 }

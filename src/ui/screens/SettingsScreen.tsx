@@ -10,11 +10,12 @@ export const MATCH_VIEWS: readonly { value: MatchView; label: string }[] = [
 
 export function SettingsScreen() {
   const go = useNavStore((s) => s.go);
+  const back = useNavStore((s) => s.back);
   const { liveMatches, matchSpeed, assistantSubs, matchView, sounds, vibration, update } = useSettingsStore();
 
   return (
     <main className="screen">
-      <Header title="Definições" onBack={() => go('start')} />
+      <Header title="Definições" onBack={() => go(back === 'game' ? 'game' : 'start')} />
 
       <div className="card">
         <p className="setting-title">Os teus jogos</p>

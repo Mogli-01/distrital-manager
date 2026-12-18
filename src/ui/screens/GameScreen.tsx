@@ -89,6 +89,8 @@ export function GameScreen() {
   return (
     <div className="game">
       <main className="screen" {...swipe}>
+        {/* A ficha do jogador tem o seu próprio cabeçalho. */}
+        {!playerId && (
         <header className="screen-header with-back compact">
           <Emblem club={club} size={40} />
           <div className="grow">
@@ -114,6 +116,7 @@ export function GameScreen() {
             {unread > 0 && <span className="unread-badge">{unread > 99 ? '99+' : unread}</span>}
           </button>
         </header>
+        )}
         <ErrorBanner />
 
         {game.board.fired ? (
