@@ -92,7 +92,7 @@ describe('plantéis', () => {
 });
 
 describe('juniores reais', () => {
-  it('são todos maiores de idade e de clubes que existem', () => {
+  it('carrega os plantéis das duas divisões de Setúbal sem repetir números', () => {
     const world = loadBundledWorld();
     const teams = Object.entries(world.juniorsByClub);
     expect(teams.length).toBe(19);
@@ -102,14 +102,34 @@ describe('juniores reais', () => {
     }
     for (const [id, team] of teams) {
       expect(world.clubs.some((c) => c.id === id)).toBe(true);
-      for (const p of team) expect(p.age).toBeGreaterThanOrEqual(18);
+      expect(new Set(team.map((p) => p.number)).size).toBe(team.length);
     }
   });
 
-  it('o ficheiro recusa menores', () => {
-    const entry = { name: 'Teste', number: 9, position: 'PL', nationality: 'Portugal' };
-    expect(JuniorsFileSchema.safeParse({ montijo: [{ ...entry, age: 17 }] }).success).toBe(false);
-    expect(JuniorsFileSchema.safeParse({ montijo: [{ ...entry, age: 18 }] }).success).toBe(true);
+  it('aceita idades de 15 a 19 anos ou em falta, sem inventar dados no Editor', () => {
+    const entry = { name: 'Teste', number: 9, position: 'PL' };
+    const parsed = JuniorsFileSchema.parse({ montijo: [entry] }).montijo![0]!;
+    expect(parsed.age).toBeUndefined();
+    expect(parsed.nationality).toBe('Desconhecida');
+    for (const age of [15, 17, 18, 19, 14, 20, 17.5]) {
+      const result = JuniorsFileSchema.safeParse({ montijo: [{ ...entry, age }] });
+      expect(result.success).toBe(Number.isInteger(age) && age >= 15 && age <= 19);
+    }
+  });
+
+  it('preserva os homónimos dos Pescadores e os plantéis das 14 equipas', () => {
+    const teams = loadBundledWorld().juniorsByClub;
+    const namesakes = teams['pescadores-costa-caparica']!.filter((p) => p.name === 'Rodrigo Silva');
+    expect(namesakes.map((p) => p.position).sort()).toEqual(['MC', 'PL']);
+    // Inclui a formação anterior do Amora e do Comércio e Indústria.
+    // Os cinco jogadores já nos seniores não voltam a entrar nos juniores.
+    const counts = Object.fromEntries(Object.entries(teams).map(([id, team]) => [id, team.length]));
+    expect(counts).toMatchObject({
+      grandolense: 22, 'almada-2015': 35, 'amora-b': 46, barreirense: 23, 'cova-da-piedade': 29,
+      'charneca-caparica': 31, 'comercio-industria': 54, 'fabril-barreiro': 29, 'd-joao-i': 27,
+      sesimbra: 25, 'pescadores-costa-caparica': 32, pinhalnovense: 27, 'seixal-1925': 27,
+      'vasco-da-gama-sines': 26,
+    });
   });
 
   it('o Editor anonimiza um júnior e o pacote leva-o', () => {

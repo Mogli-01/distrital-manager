@@ -4,7 +4,7 @@
 
 import { z } from 'zod';
 import { formatIssues, loadWorld, parsePyramid, type World, type WorldFiles } from './loader';
-import { JuniorsFileSchema, loadJuniors, type JuniorTeams } from './juniors';
+import { JuniorsFileSchema, loadJuniors, type JuniorEntry, type JuniorTeams } from './juniors';
 import {
   AssociationSchema,
   ClubSchema,
@@ -34,7 +34,7 @@ export const PackageSchema = z.object({
   clubs: z.array(ClubSchema).default([]),
   /** Plantéis por id do clube. */
   squads: z.record(z.string(), SquadFileSchema).default({}),
-  /** Juniores reais (18 e 19 anos) por id do clube. */
+  /** Juniores reais por id do clube. */
   juniors: JuniorsFileSchema.default({}),
 });
 export type DataPackage = z.infer<typeof PackageSchema>;
@@ -243,7 +243,7 @@ export function updateSquad(data: EditorData, clubId: string, squad: SquadEntry[
   return { ...data, squads };
 }
 
-export function updateJuniors(data: EditorData, clubId: string, team: SquadEntry[]): EditorData {
+export function updateJuniors(data: EditorData, clubId: string, team: JuniorEntry[]): EditorData {
   const parsed = JuniorsFileSchema.safeParse({ ...juniorsOf(data), [clubId]: team });
   if (!parsed.success) throw new PackageError(`Juniores inválidos: ${formatIssues(parsed.error)}`);
   return { ...data, juniors: parsed.data };

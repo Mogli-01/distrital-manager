@@ -2,7 +2,8 @@
 // lesões e castigos, fim de época com subidas e descidas em toda a pirâmide.
 // As funções que mudam o estado alteram o objeto recebido; a store faz uma cópia antes.
 
-import type { Association, Club, Cup, Division, Player, SquadEntry } from '../../data/schemas';
+import type { Association, Club, Cup, Division, Player } from '../../data/schemas';
+import type { JuniorTeams } from '../../data/juniors';
 import { overallFor } from '../overall';
 import { weekdayOf, daysBetween } from './calendar';
 import { createGenericClubs, createGenericDivision } from './generic';
@@ -122,7 +123,7 @@ export interface NewGameWorld {
   playersByClub: Record<string, Player[]>;
   rivalries?: Rivalry[];
   /** Juniores reais por clube. */
-  juniorsByClub?: Record<string, SquadEntry[]>;
+  juniorsByClub?: JuniorTeams;
 }
 
 export interface NewGameOptions {

@@ -29,7 +29,7 @@ export interface World {
   /** Plantéis reais (só dos clubes com ficheiro); os outros são gerados quando são precisos. */
   playersByClub: Record<string, Player[]>;
   rivalries: Rivalry[];
-  /** Juniores reais (maiores de 18 anos) por clube. */
+  /** Juniores reais por clube. */
   juniorsByClub: JuniorTeams;
   /** Problemas encontrados nos ficheiros (em PT-PT). */
   warnings: string[];
