@@ -6,7 +6,7 @@ import type { Position } from '../constants';
 import { overallFor } from '../overall';
 import { generateFreeAgents } from '../playerGenerator';
 import { createRng, deriveSeed, hashString } from '../rng';
-import { defaultClause, fairWage, marketValue, roundMoney, wageCap, yearsLeft } from './economy';
+import { defaultClause, fairWage, marketValue, roundMoney, roundMoneyUp, wageCap, yearsLeft } from './economy';
 import { expense, income, levelOfClub, wageBill } from './finance';
 import { careerSigning } from './career';
 import { edge } from './coachProfile';
@@ -192,7 +192,8 @@ export function makeOffer(state: GameState, playerId: string, offer: OfferInput)
     return { status: 'accepted', deal: state.market.deal };
   }
   if (offered >= price * 0.7) {
-    const counter = roundMoney(price - (offered - fee));
+    // Arredondado para cima: aceitar a contraproposta tem de chegar ao preço.
+    const counter = roundMoneyUp(price - (offered - fee));
     return { status: 'counter', fee: counter, message: `${club} pede ${counter.toLocaleString('pt-PT')} €.` };
   }
   return { status: 'rejected', message: `${club} acha a proposta muito baixa.` };

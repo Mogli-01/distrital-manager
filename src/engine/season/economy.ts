@@ -42,9 +42,17 @@ export const wageCap = (level: number) => wageRange(level)[1] * 1.5;
 /** Geral de um jogador "normal" da divisão (a mesma escala da força das equipas). */
 export const levelNorm = (level: number) => 5 * levelBase(level) + 10;
 
+const moneyStep = (v: number) => (v >= 1_000_000 ? 50_000 : v >= 100_000 ? 5_000 : v >= 10_000 ? 500 : v >= 1_000 ? 100 : 10);
+
 function roundMoney(v: number): number {
-  const step = v >= 1_000_000 ? 50_000 : v >= 100_000 ? 5_000 : v >= 10_000 ? 500 : v >= 1_000 ? 100 : 10;
+  const step = moneyStep(v);
   return Math.max(0, Math.round(v / step) * step);
+}
+
+/** Arredonda para cima (um pedido arredondado nunca fica abaixo do que se quer). */
+export function roundMoneyUp(v: number): number {
+  const step = moneyStep(v);
+  return Math.max(0, Math.ceil(v / step) * step);
 }
 
 /** Anos de contrato que faltam no fim da época que termina em `seasonEndYear`. */

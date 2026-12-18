@@ -19,6 +19,7 @@ import {
   FREE_CLUB,
   loanOut,
   makeOffer,
+  cancelDeal,
   offerContract,
   releasePlayer,
   searchPlayers,
@@ -200,11 +201,33 @@ describe('mercado', () => {
     const fee = Math.round(askingPrice(s, target) * 0.6);
     const answer = makeOffer(s, target.id, { kind: 'swap', fee, swapPlayerId: mine.id });
     if (answer.status === 'counter') {
-      expect(makeOffer(s, target.id, { kind: 'swap', fee: answer.fee, swapPlayerId: mine.id }).status).toBe('accepted');
+      const again = makeOffer(s, target.id, { kind: 'swap', fee: answer.fee, swapPlayerId: mine.id });
+      expect(again.status).toBe('accepted');
     } else expect(answer.status).toBe('accepted');
     expect(offerContract(s, contractDemand(s, target, 'swap')).status).toBe('signed');
     expect(s.players[mine.id]!.clubId).toBe(seller);
     expect(s.players[target.id]!.clubId).toBe(s.userClubId);
+  });
+
+  it('aceitar a contraproposta de um clube fecha sempre o negócio', () => {
+    const s = league();
+    rich(s);
+    const mine = clubPlayers(s, s.userClubId).sort((a, b) => ovr(b) - ovr(a))[0]!;
+    let counters = 0;
+    for (let i = 0; i < 12; i++) {
+      const target = otherPlayer(s, i);
+      for (const kind of ['transfer', 'swap'] as const) {
+        const fee = Math.round(askingPrice(s, target) * (kind === 'swap' ? 0.55 : 0.8));
+        const swapPlayerId = kind === 'swap' ? mine.id : null;
+        const answer = makeOffer(s, target.id, { kind, fee, swapPlayerId });
+        if (answer.status === 'accepted') cancelDeal(s);
+        if (answer.status !== 'counter') continue;
+        counters++;
+        expect(makeOffer(s, target.id, { kind, fee: answer.fee, swapPlayerId }).status).toBe('accepted');
+        cancelDeal(s);
+      }
+    }
+    expect(counters).toBeGreaterThan(0);
   });
 
   it('vender: os clubes da IA fazem propostas e aceitar dá dinheiro', () => {
