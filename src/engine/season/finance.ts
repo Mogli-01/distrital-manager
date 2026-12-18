@@ -199,13 +199,20 @@ export function closeMonthsUntil(state: GameState, date: string): string[] {
 
 // ---------------------------------------------------------------- fim de época
 
+/**
+ * Parte da receita de uma divisão que vai para prémios. Nas ligas profissionais
+ * há direitos de TV; nos distritais o prémio é simbólico.
+ */
+const PRIZE_SHARE: Record<number, number> = { 1: 0.15, 2: 0.12, 3: 0.08, 4: 0.06 };
+export const prizeShare = (level: number): number => PRIZE_SHARE[level] ?? 0.04;
+
 /** Prémios da liga pela classificação (o campeão recebe mais). */
 export function leaguePrizes(state: GameState, comps: readonly CompetitionState[], tables: Map<string, string[]>): void {
   for (const comp of comps) {
     if (comp.kind !== 'league' || !comp.divisionId) continue;
     const rows = tables.get(comp.id) ?? [];
     const level = state.divisions[comp.divisionId]?.level ?? 5;
-    const pool = revenueOf(level, 50) * 0.15;
+    const pool = revenueOf(level, 50) * prizeShare(level);
     rows.forEach((clubId, i) => {
       const share = 1.6 - (1.2 * i) / Math.max(1, rows.length - 1);
       income(state, clubId, 'prizes', roundMoney(pool * share));

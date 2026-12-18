@@ -99,6 +99,9 @@ export function ClubTab() {
         </div>
         <p className="muted small">O ficheiro exportado é uma cópia de segurança que podes importar noutro browser.</p>
       </div>
+      <button className="btn wide" onClick={() => go('settings')}>
+        ⚙ Definições
+      </button>
       <button
         className="btn wide"
         onClick={() => {

@@ -7,6 +7,8 @@ export type Tab = 'home' | 'squad' | 'tactics' | 'market' | 'competition' | 'clu
 
 interface NavStore {
   screen: Screen;
+  /** Ecrã de onde se veio (as Definições abrem-se do menu ou do jogo). */
+  back: Screen;
   tab: Tab;
   /** Ficha de jogador aberta (por cima do separador). */
   playerId: string | null;
@@ -21,13 +23,14 @@ interface NavStore {
   openCareer: (open: boolean) => void;
 }
 
-export const useNavStore = create<NavStore>((set) => ({
+export const useNavStore = create<NavStore>((set, get) => ({
   screen: 'start',
+  back: 'start',
   tab: 'home',
   playerId: null,
   inbox: false,
   career: false,
-  go: (screen) => set({ screen, playerId: null, inbox: false, career: false }),
+  go: (screen) => set({ screen, back: get().screen, playerId: null, inbox: false, career: false }),
   setTab: (tab) => set({ tab, playerId: null, inbox: false, career: false }),
   openPlayer: (playerId) => set({ playerId }),
   openInbox: (inbox) => set({ inbox, playerId: null, career: false }),

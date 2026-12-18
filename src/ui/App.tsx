@@ -33,7 +33,8 @@ export function App() {
     const onBack = () => {
       const nav = useNavStore.getState();
       if (nav.screen !== 'game') {
-        if (nav.screen !== 'start') nav.go('start');
+        if (nav.screen === 'settings' && nav.back === 'game') nav.go('game');
+        else if (nav.screen !== 'start') nav.go('start');
       } else if (nav.playerId) nav.openPlayer(null);
       else if (nav.inbox) nav.openInbox(false);
     };
