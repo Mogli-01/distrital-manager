@@ -178,6 +178,8 @@ describe('várias épocas', () => {
     const state = pyramidGame('grandolense', 7);
     countsOk(state);
     for (let i = 0; i < 5; i++) {
+      // Sem ninguém a orientar, a equipa pode falhar o objetivo: o treinador fica no cargo.
+      state.board.confidence = 100;
       playRestOfSeason(state);
       const summary = startNextSeason(state);
       countsOk(state);

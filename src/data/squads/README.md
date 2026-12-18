@@ -53,6 +53,12 @@ Os 16 planteis foram recolhidos do zerozero.pt a 9/12/2026, com autorização do
 | `comercio-industria` | UF Comércio e Indústria |
 | `pescadores-costa-caparica` | GD Pescadores da Costa de Caparica |
 
+### Posições
+
+As posições exatas dos seniores (DD, DE, MDC, MO, EE, ED…) vêm da página de cada jogador no
+zerozero.pt (18/12/2026), com a primeira posição indicada. O Sesimbra e os jogadores sem página
+ficam com a posição geral do plantel.
+
 ## Juniores
 
 `src/data/juniors.json` agrupa os sub-19 reais por `clubId`. Os dados de 2026/27
